@@ -1221,7 +1221,7 @@ export interface ApiGymContractGymContract extends Struct.CollectionTypeSchema {
 export interface ApiGymEnquiryGymEnquiry extends Struct.CollectionTypeSchema {
   collectionName: 'gym_enquiries';
   info: {
-    description: 'Enquiries submitted from the fitfob.com website "Enquire now" form';
+    description: 'Form submissions from website and admin panel for customers and gym owners';
     displayName: 'Gym Enquiry';
     pluralName: 'gym-enquiries';
     singularName: 'gym-enquiry';
@@ -1230,6 +1230,8 @@ export interface ApiGymEnquiryGymEnquiry extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    activity_history: Schema.Attribute.JSON;
+    amenities: Schema.Attribute.JSON;
     city: Schema.Attribute.String;
     club_owner: Schema.Attribute.Relation<
       'manyToOne',
@@ -1239,22 +1241,36 @@ export interface ApiGymEnquiryGymEnquiry extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    createdByAdmin: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
     distanceKm: Schema.Attribute.Decimal;
     email: Schema.Attribute.Email & Schema.Attribute.Required;
     enquiryStatus: Schema.Attribute.Enumeration<
-      ['new', 'contacted', 'converted', 'closed']
+      [
+        'new',
+        'contacted',
+        'in_progress',
+        'verified',
+        'converted',
+        'rejected',
+        'closed',
+      ]
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'new'>;
+    firstName: Schema.Attribute.String;
     fullName: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 120;
       }>;
     gymAddress: Schema.Attribute.String;
-    gymSource: Schema.Attribute.Enumeration<['partner', 'listing']> &
-      Schema.Attribute.Required &
+    gymSource: Schema.Attribute.Enumeration<['partner', 'listing', 'direct']> &
       Schema.Attribute.DefaultTo<'partner'>;
+    gymTypes: Schema.Attribute.JSON;
+    lastName: Schema.Attribute.String;
     latitude: Schema.Attribute.Decimal & Schema.Attribute.Private;
     listingId: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -1266,18 +1282,33 @@ export interface ApiGymEnquiryGymEnquiry extends Struct.CollectionTypeSchema {
     locationMethod: Schema.Attribute.Enumeration<['gps', 'manual']> &
       Schema.Attribute.DefaultTo<'manual'>;
     longitude: Schema.Attribute.Decimal & Schema.Attribute.Private;
+    monthlyFee: Schema.Attribute.String;
     notes: Schema.Attribute.Text;
+    openingHours: Schema.Attribute.String;
+    ownerRole: Schema.Attribute.String;
     phone: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 20;
       }>;
+    photos: Schema.Attribute.Media<'images' | 'files', true>;
+    pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    read_by_admins: Schema.Attribute.JSON;
+    requestId: Schema.Attribute.String;
     searchRadiusKm: Schema.Attribute.Integer;
     source: Schema.Attribute.String & Schema.Attribute.DefaultTo<'website'>;
+    submissionSource: Schema.Attribute.Enumeration<
+      ['website', 'admin', 'subadmin']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'website'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    userType: Schema.Attribute.Enumeration<['customer', 'gym_owner']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'customer'>;
   };
 }
 
