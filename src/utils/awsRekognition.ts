@@ -1,9 +1,15 @@
-import AWS from "aws-sdk";
+import { Rekognition, type CompareFacesRequest } from "@aws-sdk/client-rekognition";
 
-const rekognition = new AWS.Rekognition({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID as string,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY as string,
+const rekognition = new Rekognition({
   region: process.env.AWS_REGION || "ap-south-1",
+  ...(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? {
+        credentials: {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        },
+      }
+    : {}),
 });
 
 interface CompareResult {
@@ -16,13 +22,13 @@ export const compareFaces = async (
   idBuffer: Buffer
 ): Promise<CompareResult> => {
   try {
-    const params: AWS.Rekognition.CompareFacesRequest = {
+    const params: CompareFacesRequest = {
       SourceImage: { Bytes: selfieBuffer },
       TargetImage: { Bytes: idBuffer },
       SimilarityThreshold: 85,
     };
 
-    const response = await rekognition.compareFaces(params).promise();
+    const response = await rekognition.compareFaces(params);
 
     if (response.FaceMatches && response.FaceMatches.length > 0) {
       return {

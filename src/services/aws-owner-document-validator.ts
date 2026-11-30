@@ -1,14 +1,21 @@
-import AWS from "aws-sdk";
+import { Textract, type Block, type DetectDocumentTextResponse } from "@aws-sdk/client-textract";
+import { Rekognition } from "@aws-sdk/client-rekognition";
 import { PDFParse } from "pdf-parse";
 
 const awsConfig = {
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID as string,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY as string,
   region: process.env.AWS_REGION || "ap-south-1",
+  ...(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? {
+        credentials: {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        },
+      }
+    : {}),
 };
 
-const textract = new AWS.Textract(awsConfig);
-const rekognition = new AWS.Rekognition(awsConfig);
+const textract = new Textract(awsConfig);
+const rekognition = new Rekognition(awsConfig);
 
 export type OwnerDocumentType =
   | "aadhaar"
@@ -619,7 +626,7 @@ function detectDocumentType(
 */
 
 function getTextractText(
-  blocks: AWS.Textract.Block[] | undefined,
+  blocks: Block[] | undefined,
 ): string {
   return (
     blocks
@@ -645,7 +652,7 @@ interface QueryResult {
 }
 
 function extractQueryResults(
-  blocks: AWS.Textract.Block[] | undefined,
+  blocks: Block[] | undefined,
 ): Record<string, QueryResult> {
   const results: Record<
     string,
@@ -1292,8 +1299,7 @@ async function hasHumanFace(
             Bytes: buffer,
           },
           Attributes: ["DEFAULT"],
-        })
-        .promise();
+        });
 
     const faces =
       response.FaceDetails || [];
@@ -1456,8 +1462,7 @@ async function validateImageDocument(
         Document: {
           Bytes: buffer,
         },
-      })
-      .promise(),
+      }),
     hasHumanFace(buffer).catch((err) => {
       console.error("Owner face detection error:", err);
       return false;
@@ -1516,8 +1521,7 @@ async function validateImageDocument(
           QueriesConfig: {
             Queries: config.queries,
           },
-        })
-        .promise();
+        });
 
       queryResults = extractQueryResults(analyzeResponse.Blocks);
 

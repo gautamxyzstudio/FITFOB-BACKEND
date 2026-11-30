@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.985.0",
+    "@aws-sdk/client-rekognition": "^3.985.0",
+    "@aws-sdk/client-s3": "^3.985.0",
+    "@aws-sdk/client-textract": "^3.985.0",
     "@react-google-maps/api": "^2.20.8",
     "@strapi/plugin-cloud": "5.35.0",
     "@strapi/plugin-documentation": "^5.35.0",
@@ -23,7 +26,6 @@
     "@strapi/provider-upload-aws-s3": "^5.35.0",
     "@strapi/strapi": "^5.37.0",
     "@types/pdf-parse": "^1.1.5",
-    "aws-sdk": "^2.1693.0",
     "axios": "^1.13.5",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "12.4.1",
@@ -50,13 +52,13 @@
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20",
+    "@types/node": "^22",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "typescript": "^5"
   },
   "engines": {
-    "node": "20.x"
+    "node": "22.x"
   },
   "strapi": {
     "uuid": "8b33742a-4716-4ff8-88c8-3db49a33931a",
@@ -65,7 +67,6 @@
   "allowScripts": {
     "@firebase/util@1.15.3": true,
     "@swc/core@1.16.1": true,
-    "aws-sdk@2.1693.0": true,
     "better-sqlite3@12.4.1": true,
     "core-js-pure@3.50.0": true,
     "esbuild@0.20.2": true,

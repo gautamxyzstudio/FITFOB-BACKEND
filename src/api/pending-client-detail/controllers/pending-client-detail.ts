@@ -1,7 +1,7 @@
 import { Context } from "koa";
 import fs from "fs";
 import sharp from "sharp";
-import AWS from "aws-sdk";
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { generateClientAssets } from "../../../utils/generateClientId";
 import axios from "axios";
 import bcrypt from "bcryptjs";
@@ -15,10 +15,16 @@ const CLIENT_UID = "api::client-detail.client-detail";
 
 const UPLOAD_FOLDER_ID = 2;
 
-const s3Client = new AWS.S3({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+const s3Client = new S3Client({
   region: process.env.AWS_REGION || "ap-south-1",
+  ...(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+    ? {
+        credentials: {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        },
+      }
+    : {}),
 });
 
 /* ---------- OTP GENERATOR ---------- */
@@ -402,13 +408,11 @@ async function fetchImageBuffer(url: string): Promise<Buffer> {
       const match = url.match(/^https?:\/\/[^\/]+\/(.+)$/);
       if (match) {
         const key = decodeURIComponent(match[1]);
-        const s3Res = await s3Client
-          .getObject({ Bucket: bucket, Key: key })
-          .promise();
+        const s3Res = await s3Client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: key }),
+        );
         if (s3Res.Body) {
-          return Buffer.isBuffer(s3Res.Body)
-            ? s3Res.Body
-            : Buffer.from(s3Res.Body as any);
+          return Buffer.from(await s3Res.Body.transformToByteArray());
         }
       }
     } catch (err) {
