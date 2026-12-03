@@ -50,7 +50,9 @@ function toNum(v: unknown): number | null {
 }
 
 function validCoords(lat: number | null, lng: number | null) {
-  return lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return (
+    lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  );
 }
 
 /** Great-circle distance in km. */
@@ -65,11 +67,25 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const clean = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 
-async function approvedClubs(strapi: any, where: Record<string, unknown> = {}): Promise<Club[]> {
+async function approvedClubs(
+  strapi: any,
+  where: Record<string, unknown> = {},
+): Promise<Club[]> {
   return strapi.db.query(CLUB_UID).findMany({
-    select: ["documentId", "clubName", "city", "clubAddress", "clubCategory", "latitude", "longitude"],
+    select: [
+      "documentId",
+      "clubName",
+      "city",
+      "clubAddress",
+      "clubCategory",
+      "latitude",
+      "longitude",
+    ],
     where: { ...where, user: { verification_status: "approved" } },
     orderBy: { clubName: "asc" },
   });
@@ -116,10 +132,12 @@ async function uploadFiles(strapi: any, files: any): Promise<number[]> {
 /** Helper to resolve current user's role and admin permissions */
 async function resolveUserRole(strapi: any, user: any) {
   if (!user) return { roleName: "Guest", isAdmin: false, isSubAdmin: false };
-  const fullUser = await strapi.db.query("plugin::users-permissions.user").findOne({
-    where: { id: user.id },
-    populate: { role: true },
-  });
+  const fullUser = await strapi.db
+    .query("plugin::users-permissions.user")
+    .findOne({
+      where: { id: user.id },
+      populate: { role: true },
+    });
   const roleName = fullUser?.role?.name || fullUser?.role?.type || "Admin";
   const normalized = roleName.toLowerCase().replace(/[\s_-]+/g, "");
   const isSuperAdmin = normalized === "superadmin" || normalized === "admin";
@@ -150,7 +168,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const lng = toNum(q.lng ?? q.lon ?? q.longitude);
 
       if (validCoords(lat, lng)) {
-        const radius = ALLOWED_RADII.includes(Number(q.radius)) ? Number(q.radius) : 10;
+        const radius = ALLOWED_RADII.includes(Number(q.radius))
+          ? Number(q.radius)
+          : 10;
         const gyms = (await approvedClubs(strapi))
           .map((c) => {
             const cLat = toNum(c.latitude);
@@ -167,7 +187,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
 
       const city = clean(q.city, 80);
       if (city) {
-        const gyms = (await approvedClubs(strapi, { city: { $eqi: city } })).map((c) => publicGym(c));
+        const gyms = (
+          await approvedClubs(strapi, { city: { $eqi: city } })
+        ).map((c) => publicGym(c));
         return ctx.send({ mode: "city", city, data: gyms });
       }
 
@@ -190,7 +212,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         entry.gyms += 1;
         counts.set(key, entry);
       }
-      const data = [...counts.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const data = [...counts.values()].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
       return ctx.send({ data });
     } catch (err) {
       strapi.log.error("[website-enquiry] cities failed", err);
@@ -209,12 +233,16 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const locationMethod = body.locationMethod === "gps" ? "gps" : "manual";
       const lat = toNum(body.latitude);
       const lng = toNum(body.longitude);
-      const radius = ALLOWED_RADII.includes(Number(body.radiusKm)) ? Number(body.radiusKm) : null;
+      const radius = ALLOWED_RADII.includes(Number(body.radiusKm))
+        ? Number(body.radiusKm)
+        : null;
       const hasCoords = locationMethod === "gps" && validCoords(lat, lng);
 
       if (fullName.length < 2) return ctx.badRequest("Please enter your name.");
-      if (!EMAIL_RE.test(email)) return ctx.badRequest("Please enter a valid email address.");
-      if (!/^\+?[0-9 ]{10,16}$/.test(phone)) return ctx.badRequest("Please enter a valid phone number.");
+      if (!EMAIL_RE.test(email))
+        return ctx.badRequest("Please enter a valid email address.");
+      if (!/^\+?[0-9 ]{10,16}$/.test(phone))
+        return ctx.badRequest("Please enter a valid phone number.");
 
       const isListing = body.gymSource === "listing";
       let gymData: Record<string, unknown>;
@@ -224,7 +252,8 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         // Gym from website listing
         const listingId = clean(body.listingId, 32);
         const gymName = clean(body.gymName, 160);
-        if (!listingId || !gymName) return ctx.badRequest("Please choose a gym.");
+        if (!listingId || !gymName)
+          return ctx.badRequest("Please choose a gym.");
         const d = toNum(body.distanceKm);
         gymData = {
           gymSource: "listing",
@@ -232,7 +261,10 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
           clubName: gymName,
           gymAddress: clean(body.gymAddress, 255) || null,
           city: clean(body.gymCity, 80) || null,
-          distanceKm: hasCoords && d !== null && d >= 0 && d <= 50 ? Math.round(d * 100) / 100 : null,
+          distanceKm:
+            hasCoords && d !== null && d >= 0 && d <= 50
+              ? Math.round(d * 100) / 100
+              : null,
         };
         duplicateWhere = { listingId };
       } else {
@@ -240,7 +272,10 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         const gymId = clean(body.gymId, 64);
         if (!gymId) return ctx.badRequest("Please choose a gym.");
         const [club] = await approvedClubs(strapi, { documentId: gymId });
-        if (!club) return ctx.badRequest("That gym is not available. Please choose another.");
+        if (!club)
+          return ctx.badRequest(
+            "That gym is not available. Please choose another.",
+          );
         const cLat = toNum(club.latitude);
         const cLng = toNum(club.longitude);
         gymData = {
@@ -339,36 +374,57 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         try {
           gymTypes = JSON.parse(body.gymTypes);
         } catch {
-          gymTypes = body.gymTypes.split(",").map((s: string) => s.trim()).filter(Boolean);
+          gymTypes = body.gymTypes
+            .split(",")
+            .map((s: string) => s.trim())
+            .filter(Boolean);
         }
       }
 
       let amenities: string[] = [];
       if (Array.isArray(body.amenities)) {
-        amenities = body.amenities.map((a: any) => clean(a, 60)).filter(Boolean);
+        amenities = body.amenities
+          .map((a: any) => clean(a, 60))
+          .filter(Boolean);
       } else if (typeof body.amenities === "string") {
         try {
           amenities = JSON.parse(body.amenities);
         } catch {
-          amenities = body.amenities.split(",").map((s: string) => s.trim()).filter(Boolean);
+          amenities = body.amenities
+            .split(",")
+            .map((s: string) => s.trim())
+            .filter(Boolean);
         }
       }
 
-      if (!gymName || gymName.length < 2) return ctx.badRequest("Please enter your gym name.");
-      if (!address || address.length < 3) return ctx.badRequest("Please enter your gym address.");
-      if (!city || city.length < 2) return ctx.badRequest("Please enter your city.");
+      if (!gymName || gymName.length < 2)
+        return ctx.badRequest("Please enter your gym name.");
+      if (!address || address.length < 3)
+        return ctx.badRequest("Please enter your gym address.");
+      if (!city || city.length < 2)
+        return ctx.badRequest("Please enter your city.");
       if (!pincode) return ctx.badRequest("Please enter a valid pincode.");
       if (!firstName) return ctx.badRequest("Please enter your first name.");
-      if (!EMAIL_RE.test(email)) return ctx.badRequest("Please enter a valid email address.");
+      if (!EMAIL_RE.test(email))
+        return ctx.badRequest("Please enter a valid email address.");
       if (!mobile) return ctx.badRequest("Please enter a valid mobile number.");
 
       // Process uploaded photos
       let photoIds: number[] = [];
       if (body.photoIds) {
-        const rawIds = Array.isArray(body.photoIds) ? body.photoIds : [body.photoIds];
-        photoIds.push(...rawIds.map((id: any) => Number(id)).filter((n: number) => !isNaN(n)));
+        const rawIds = Array.isArray(body.photoIds)
+          ? body.photoIds
+          : [body.photoIds];
+        photoIds.push(
+          ...rawIds
+            .map((id: any) => Number(id))
+            .filter((n: number) => !isNaN(n)),
+        );
       }
-      const uploadedFileIds = await uploadFiles(strapi, rawFiles.photos || rawFiles.images || rawFiles.files);
+      const uploadedFileIds = await uploadFiles(
+        strapi,
+        rawFiles.photos || rawFiles.images || rawFiles.files,
+      );
       photoIds = [...photoIds, ...uploadedFileIds];
 
       const requestId = `FF-${Math.floor(10000 + Math.random() * 89999)}`;
@@ -441,10 +497,14 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const search = (q.search || "").trim();
 
       const page = Math.max(1, parseInt(q.page || "1", 10) || 1);
-      const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize || q.rowsPerPage || "10", 10) || 10));
+      const pageSize = Math.min(
+        100,
+        Math.max(1, parseInt(q.pageSize || q.rowsPerPage || "10", 10) || 10),
+      );
 
       const sortBy = q.sortBy || "createdAt";
-      const sortOrder = (q.sortOrder || "desc").toLowerCase() === "asc" ? "asc" : "desc";
+      const sortOrder =
+        (q.sortOrder || "desc").toLowerCase() === "asc" ? "asc" : "desc";
 
       // Base query filters
       const where: Record<string, unknown> = {};
@@ -464,18 +524,32 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       // Fetch candidate records
       const allMatches: any[] = await strapi.db.query(ENQUIRY_UID).findMany({
         where,
+        select: [
+          "id",
+          "documentId",
+          "fullName",
+          "email",
+          "phone",
+          "submissionSource",
+          "enquiryStatus",
+          "source",
+          "createdAt",
+          "lastName",
+          "firstName",
+          "requestId",
+          "clubName",
+          "city",
+          "userType",
+          "read_by_admins",
+        ],
         populate: {
-          photos: {
-            select: ["id", "url", "name", "size", "mime", "formats"],
-          },
           createdByAdmin: {
             select: ["id", "username", "email", "fullName"],
           },
-          club_owner: {
-            select: ["id", "documentId", "clubName", "city"],
-          },
         },
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: {
+          [sortBy]: sortOrder,
+        },
       });
 
       // Filter by search in-memory for comprehensive multi-field matching
@@ -484,7 +558,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         const term = search.toLowerCase();
         filtered = filtered.filter((item: any) => {
           const matchFull = (item.fullName || "").toLowerCase().includes(term);
-          const matchFirst = (item.firstName || "").toLowerCase().includes(term);
+          const matchFirst = (item.firstName || "")
+            .toLowerCase()
+            .includes(term);
           const matchLast = (item.lastName || "").toLowerCase().includes(term);
           const matchEmail = (item.email || "").toLowerCase().includes(term);
           const matchPhone = (item.phone || "").toLowerCase().includes(term);
@@ -507,9 +583,15 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       // Compute read status relative to current admin
       const currentAdminId = adminUser.id;
       const enriched = filtered.map((item: any) => {
-        const readers: any[] = Array.isArray(item.read_by_admins) ? item.read_by_admins : [];
+        const readers: any[] = Array.isArray(item.read_by_admins)
+          ? item.read_by_admins
+          : [];
         const isRead = readers.some(
-          (r: any) => r && (r.id === currentAdminId || r === currentAdminId || r.userId === currentAdminId)
+          (r: any) =>
+            r &&
+            (r.id === currentAdminId ||
+              r === currentAdminId ||
+              r.userId === currentAdminId),
         );
         return {
           ...item,
@@ -575,10 +657,12 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const isNumeric = !isNaN(Number(id)) && /^\d+$/.test(String(id).trim());
 
       const submission: any = await strapi.db.query(ENQUIRY_UID).findOne({
-        where: isNumeric ? { id: Number(id) } : { documentId: String(id).trim() },
+        where: isNumeric
+          ? { id: Number(id) }
+          : { documentId: String(id).trim() },
         populate: {
           photos: {
-            select: ["id", "url", "name", "size", "mime", "formats"],
+            select: ["id", "url", "name", "size", "mime"],
           },
           createdByAdmin: {
             select: ["id", "username", "email", "fullName", "phoneNumber"],
@@ -592,9 +676,15 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       if (!submission) return ctx.notFound("Form submission not found");
 
       // Auto-append current admin to read_by_admins if not already present
-      let readers: any[] = Array.isArray(submission.read_by_admins) ? submission.read_by_admins : [];
+      let readers: any[] = Array.isArray(submission.read_by_admins)
+        ? submission.read_by_admins
+        : [];
       const alreadyRead = readers.some(
-        (r: any) => r && (r.id === adminUser.id || r === adminUser.id || r.userId === adminUser.id)
+        (r: any) =>
+          r &&
+          (r.id === adminUser.id ||
+            r === adminUser.id ||
+            r.userId === adminUser.id),
       );
 
       if (!alreadyRead) {
@@ -641,12 +731,17 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const userType = body.userType === "gym_owner" ? "gym_owner" : "customer";
       const submissionSource = roleInfo.isSubAdmin ? "subadmin" : "admin";
 
-      const fullName = clean(body.fullName || `${body.firstName || ""} ${body.lastName || ""}`, 120);
+      const fullName = clean(
+        body.fullName || `${body.firstName || ""} ${body.lastName || ""}`,
+        120,
+      );
       const email = clean(body.email, 160).toLowerCase();
       const phone = clean(body.phone || body.mobile, 20);
 
-      if (!fullName || fullName.length < 2) return ctx.badRequest("Name is required.");
-      if (!EMAIL_RE.test(email)) return ctx.badRequest("Valid email address is required.");
+      if (!fullName || fullName.length < 2)
+        return ctx.badRequest("Name is required.");
+      if (!EMAIL_RE.test(email))
+        return ctx.badRequest("Valid email address is required.");
       if (!phone) return ctx.badRequest("Phone number is required.");
 
       const requestId = `FF-${Math.floor(10000 + Math.random() * 89999)}`;
@@ -689,7 +784,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
             {
               action: "created",
               toStatus: body.enquiryStatus || "new",
-              notes: clean(body.notes, 500) || `Created manually by ${roleInfo.roleName} (${adminUser.username})`,
+              notes:
+                clean(body.notes, 500) ||
+                `Created manually by ${roleInfo.roleName} (${adminUser.username})`,
               adminId: adminUser.id,
               adminName: adminUser.fullName || adminUser.username,
               adminRole: roleInfo.roleName,
@@ -731,7 +828,15 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const newStatus = clean(body.status || body.enquiryStatus, 40);
       const notes = clean(body.notes, 1000);
 
-      const validStatuses = ["new", "contacted", "in_progress", "verified", "converted", "rejected", "closed"];
+      const validStatuses = [
+        "new",
+        "contacted",
+        "in_progress",
+        "verified",
+        "converted",
+        "rejected",
+        "closed",
+      ];
       if (!validStatuses.includes(newStatus)) {
         return ctx.badRequest("Invalid status provided");
       }
@@ -740,7 +845,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const isNumeric = !isNaN(Number(id)) && /^\d+$/.test(String(id).trim());
 
       const submission: any = await strapi.db.query(ENQUIRY_UID).findOne({
-        where: isNumeric ? { id: Number(id) } : { documentId: String(id).trim() },
+        where: isNumeric
+          ? { id: Number(id) }
+          : { documentId: String(id).trim() },
       });
 
       if (!submission) return ctx.notFound("Form submission not found");
@@ -778,7 +885,9 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
         actionType: "update",
         entityName: "gym-enquiry",
         entityId: submission.id,
-        description: `Submission #${submission.requestId || submission.id} status changed from ${previousStatus} to ${newStatus}`,
+        description: `Submission #${
+          submission.requestId || submission.id
+        } status changed from ${previousStatus} to ${newStatus}`,
       });
 
       return ctx.send({
@@ -807,15 +916,23 @@ export default factories.createCoreController(ENQUIRY_UID, ({ strapi }) => ({
       const isNumeric = !isNaN(Number(id)) && /^\d+$/.test(String(id).trim());
 
       const submission: any = await strapi.db.query(ENQUIRY_UID).findOne({
-        where: isNumeric ? { id: Number(id) } : { documentId: String(id).trim() },
+        where: isNumeric
+          ? { id: Number(id) }
+          : { documentId: String(id).trim() },
         select: ["id", "read_by_admins"],
       });
 
       if (!submission) return ctx.notFound("Form submission not found");
 
-      let readers: any[] = Array.isArray(submission.read_by_admins) ? submission.read_by_admins : [];
+      let readers: any[] = Array.isArray(submission.read_by_admins)
+        ? submission.read_by_admins
+        : [];
       const alreadyRead = readers.some(
-        (r: any) => r && (r.id === adminUser.id || r === adminUser.id || r.userId === adminUser.id)
+        (r: any) =>
+          r &&
+          (r.id === adminUser.id ||
+            r === adminUser.id ||
+            r.userId === adminUser.id),
       );
 
       if (!alreadyRead) {
