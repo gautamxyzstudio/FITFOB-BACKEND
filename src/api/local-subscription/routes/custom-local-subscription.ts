@@ -47,6 +47,22 @@ export default {
     // 3. Client - Claiming Existing Membership (Part 2)
     {
       method: "GET",
+      path: "/client/invite/:hash",
+      handler: "local-subscription.resolveInviteHash",
+      config: {
+        auth: false,
+      },
+    },
+    {
+      method: "GET",
+      path: "/local-subscriptions/invite/:hash",
+      handler: "local-subscription.resolveInviteHash",
+      config: {
+        auth: false,
+      },
+    },
+    {
+      method: "GET",
       path: "/client/pending-claim",
       handler: "local-subscription.getPendingClaim",
       config: {

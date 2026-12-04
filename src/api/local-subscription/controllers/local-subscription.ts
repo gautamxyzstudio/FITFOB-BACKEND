@@ -1,6 +1,11 @@
 import { factories } from "@strapi/strapi";
 import { Context } from "koa";
 import { sendTwilioOfflineMemberInvite } from "../../../services/twilio-sms";
+import { sendEmailOfflineMemberInvite } from "../../../services/email-invite";
+import {
+  decodeInviteHash,
+  encodeInvitePhone,
+} from "../../../utils/invite-hash";
 import {
   sendClubOwnerPayAtGymNotification,
   sendClientMembershipDecisionPush,
@@ -73,6 +78,9 @@ function formatTimeAgo(dateVal: any): string {
   return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
 }
 
+const DEFAULT_INVITE_URL = "https://fftdev.xyzdemowebsites.com/invite";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function getClientAppInviteLink(): string {
   const envUrl = process.env.CLIENT_APP_INVITE_URL;
 
@@ -83,7 +91,157 @@ function getClientAppInviteLink(): string {
   ) {
     return envUrl;
   }
-  return null;
+  return DEFAULT_INVITE_URL;
+}
+
+function buildOfflineInviteLink(phone: string): {
+  inviteHash: string;
+  inviteLink: string;
+} {
+  const inviteHash = encodeInvitePhone(phone);
+  const inviteBase = getClientAppInviteLink();
+  const separator = inviteBase.includes("?") ? "&" : "?";
+  return {
+    inviteHash,
+    inviteLink: `${inviteBase}${separator}${encodeURIComponent(inviteHash)}`,
+  };
+}
+
+interface OfflineInviteDispatchInput {
+  phone: string;
+  email?: string | null;
+  memberName: string;
+  gymName: string;
+  planName: string;
+  expiryDate?: string;
+  inviteLink: string;
+  channel?: string;
+}
+
+async function dispatchOfflineMemberInvites(input: OfflineInviteDispatchInput) {
+  const selectedChannel = String(input.channel || "both")
+    .toLowerCase()
+    .trim();
+  const cleanEmail =
+    input.email && String(input.email).trim()
+      ? String(input.email).trim().toLowerCase()
+      : null;
+
+  const shouldSendEmail = selectedChannel === "email" || Boolean(cleanEmail);
+  const shouldSendPhone = selectedChannel !== "email";
+
+  let smsSent = false;
+  let whatsappSent = false;
+  let emailSent = false;
+  const errors: string[] = [];
+
+  // Send email first if requested (so if email fails, we don't send orphan SMS/WhatsApp)
+  if (shouldSendEmail) {
+    if (!cleanEmail) {
+      errors.push("Email: Member email is required");
+      return {
+        smsSent,
+        whatsappSent,
+        emailSent,
+        errors,
+        deliveryFailed: true,
+        channelFailMessage: "Email invite failed. Subscription was not created.",
+      };
+    }
+
+    const emailRes = await sendEmailOfflineMemberInvite({
+      email: cleanEmail,
+      memberName: input.memberName,
+      gymName: input.gymName,
+      planName: input.planName,
+      expiryDate: input.expiryDate,
+      inviteLink: input.inviteLink,
+    });
+    emailSent = emailRes.emailSent;
+    if (!emailRes.emailSent) {
+      if (emailRes.error) errors.push(`Email: ${emailRes.error}`);
+      return {
+        smsSent,
+        whatsappSent,
+        emailSent,
+        errors,
+        deliveryFailed: true,
+        channelFailMessage: "Email invite failed. Subscription was not created.",
+      };
+    }
+  }
+
+  // If channel is "email", send ONLY email on invitedEmail
+  if (!shouldSendPhone) {
+    return {
+      smsSent,
+      whatsappSent,
+      emailSent,
+      errors,
+      deliveryFailed: false,
+      channelFailMessage: "",
+    };
+  }
+
+  const twilioChannel: "sms" | "whatsapp" | "both" =
+    selectedChannel === "sms"
+      ? "sms"
+      : selectedChannel === "whatsapp"
+      ? "whatsapp"
+      : "both";
+
+  const twilioRes = await sendTwilioOfflineMemberInvite({
+    phone: input.phone,
+    memberName: input.memberName,
+    gymName: input.gymName,
+    planName: input.planName,
+    expiryDate: input.expiryDate,
+    inviteLink: input.inviteLink,
+    channel: twilioChannel,
+  });
+
+  smsSent = twilioRes.smsSent;
+  whatsappSent = twilioRes.whatsappSent;
+  errors.push(...(twilioRes.errors || []));
+
+  let deliveryFailed = false;
+  let channelFailMessage = "";
+
+  if (twilioChannel === "both") {
+    if (!smsSent || !whatsappSent) {
+      deliveryFailed = true;
+      if (!smsSent && !whatsappSent) {
+        const isSmsCancelled = errors.some(
+          (e: string) =>
+            e.includes("SMS invite was cancelled") ||
+            e.includes("preventing orphan invite"),
+        );
+        channelFailMessage = isSmsCancelled
+          ? "WhatsApp invite failed. Subscription was not created."
+          : "SMS & WhatsApp failed. Subscription was not created.";
+      } else if (!smsSent) {
+        channelFailMessage = "SMS invite failed. Subscription was not created.";
+      } else {
+        channelFailMessage =
+          "WhatsApp invite failed. Subscription was not created.";
+      }
+    }
+  } else if (twilioChannel === "sms" && !smsSent) {
+    deliveryFailed = true;
+    channelFailMessage = "SMS invite failed. Subscription was not created.";
+  } else if (twilioChannel === "whatsapp" && !whatsappSent) {
+    deliveryFailed = true;
+    channelFailMessage = "WhatsApp invite failed. Subscription was not created.";
+  }
+
+  return {
+    smsSent,
+    whatsappSent,
+    emailSent,
+    errors,
+    deliveryFailed,
+    channelFailMessage,
+  };
 }
 
 /* ---------- ROLE HELPER ---------- */
@@ -1614,12 +1772,39 @@ export default factories.createCoreController(
           channel = "both",
         } = body;
 
+        const rawEmail = body.invitedEmail ?? body.email ?? body.memberEmail;
+        const cleanEmail =
+          rawEmail && String(rawEmail).trim()
+            ? String(rawEmail).trim().toLowerCase()
+            : null;
+        const selectedChannel = String(channel || "both")
+          .toLowerCase()
+          .trim();
+
+        const allowedChannels = ["both", "sms", "whatsapp", "email", "all"];
+        if (!allowedChannels.includes(selectedChannel)) {
+          return ctx.badRequest(
+            "Invalid channel. Use 'both', 'sms', 'whatsapp', 'email', or 'all'.",
+          );
+        }
+
         if (!name || !String(name).trim()) {
           return ctx.badRequest("Member full name is required");
         }
 
         if (!phoneNumber || !String(phoneNumber).trim()) {
           return ctx.badRequest("Member +91 mobile number is required");
+        }
+
+        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+          return ctx.badRequest("Please enter a valid email address");
+        }
+
+        if (
+          (selectedChannel === "email" || selectedChannel === "all") &&
+          !cleanEmail
+        ) {
+          return ctx.badRequest("Member email is required for email invite");
         }
 
         const planInput =
@@ -1830,72 +2015,31 @@ export default factories.createCoreController(
           );
         }
 
-        // Build app invite link
-        const inviteBase = getClientAppInviteLink();
-        const inviteLink = `${inviteBase}${
-          inviteBase.includes("?") ? "&" : "?"
-        }phone=${encodeURIComponent(cleanPhone)}`;
+        // Build app invite link using 8-char hash (do not expose phone number in URL)
+        const { inviteHash, inviteLink } = buildOfflineInviteLink(cleanPhone);
 
-        // Send Twilio Invite (SMS / WhatsApp) FIRST
-        const inviteResult = await sendTwilioOfflineMemberInvite({
+        // Send Invite via selected channel(s) (Email / SMS / WhatsApp) FIRST
+        const inviteDispatch = await dispatchOfflineMemberInvites({
           phone: cleanPhone,
+          email: cleanEmail,
           memberName,
           gymName: clubOwner.clubName || "your gym",
           planName: planTitle,
           expiryDate: finalEndDateStr,
           inviteLink,
-          channel: channel || "both",
+          channel: selectedChannel,
         });
 
-        // Channel delivery validation:
-        // If channel is "both" and ONE of SMS or WhatsApp failed, show error and do not create local subscription!
-        const selectedChannel = (channel || "both").toLowerCase().trim();
-        let deliveryFailed = false;
-        let channelFailMessage = "";
+        const inviteResult = {
+          smsSent: inviteDispatch.smsSent,
+          whatsappSent: inviteDispatch.whatsappSent,
+          emailSent: inviteDispatch.emailSent,
+          errors: inviteDispatch.errors,
+        };
 
-        if (selectedChannel === "both") {
-          if (!inviteResult.smsSent || !inviteResult.whatsappSent) {
-            deliveryFailed = true;
-            if (!inviteResult.smsSent && !inviteResult.whatsappSent) {
-              const isSmsCancelled =
-                inviteResult.errors &&
-                inviteResult.errors.some(
-                  (e: string) =>
-                    e.includes("SMS invite was cancelled") ||
-                    e.includes("preventing orphan invite"),
-                );
-              if (isSmsCancelled) {
-                channelFailMessage =
-                  "WhatsApp invite failed. Subscription was not created.";
-              } else {
-                channelFailMessage =
-                  "SMS & WhatsApp failed. Subscription was not created.";
-              }
-            } else if (!inviteResult.smsSent) {
-              channelFailMessage =
-                "SMS invite failed. Subscription was not created.";
-            } else {
-              channelFailMessage =
-                "WhatsApp invite failed. Subscription was not created.";
-            }
-          }
-        } else if (selectedChannel === "sms") {
-          if (!inviteResult.smsSent) {
-            deliveryFailed = true;
-            channelFailMessage =
-              "SMS invite failed. Subscription was not created.";
-          }
-        } else if (selectedChannel === "whatsapp") {
-          if (!inviteResult.whatsappSent) {
-            deliveryFailed = true;
-            channelFailMessage =
-              "WhatsApp invite failed. Subscription was not created.";
-          }
-        }
-
-        if (deliveryFailed) {
+        if (inviteDispatch.deliveryFailed) {
           const finalErrorMsg = (
-            channelFailMessage ||
+            inviteDispatch.channelFailMessage ||
             "Failed to send invite. Subscription was not created."
           ).slice(0, 70);
 
@@ -1913,6 +2057,8 @@ export default factories.createCoreController(
           collectedPaymentMode: "cash",
           invitedName: memberName,
           invitedPhone: cleanPhone,
+          ...(cleanEmail ? { invitedEmail: cleanEmail } : {}),
+          inviteHash,
           startDate: new Date(`${startDateStr}T00:00:00Z`).toISOString(),
           endDate: finalEndDateStr,
           amountDue: planPrice != null ? planPrice : 0,
@@ -1991,18 +2137,22 @@ export default factories.createCoreController(
         return ctx.send({
           success: true,
           message: "Offline member added successfully and invite sent",
-          data: {
-            id: createdSub.id,
-            documentId: createdSub.documentId || null,
-            name: memberName,
-            phoneNumber: cleanPhone,
-            planName: planTitle,
-            startDate: startDateStr,
-            endDate: finalEndDateStr,
-            claimStatus: "unclaimed",
-            subscriptionStatus: "active",
-            inviteResult,
-          },
+            data: {
+              id: createdSub.id,
+              documentId: createdSub.documentId || null,
+              name: memberName,
+              phoneNumber: cleanPhone,
+              email: cleanEmail,
+              invitedEmail: cleanEmail,
+              inviteHash,
+              inviteLink,
+              planName: planTitle,
+              startDate: startDateStr,
+              endDate: finalEndDateStr,
+              claimStatus: "unclaimed",
+              subscriptionStatus: "active",
+              inviteResult,
+            },
         });
       } catch (error) {
         strapi.log.error("ADD OFFLINE MEMBER ERROR:", error);
@@ -2082,6 +2232,7 @@ export default factories.createCoreController(
               client.fullName ||
               "Guest Member";
             const phone = sub.invitedPhone || client.phoneNumber || "";
+            const email = sub.invitedEmail || client.email || null;
             const planName = getPlanTitle(plan);
             const endDateStr = sub.endDate
               ? String(sub.endDate).split("T")[0]
@@ -2115,6 +2266,9 @@ export default factories.createCoreController(
               documentId: sub.documentId || null,
               name: memberName,
               phoneNumber: phone,
+              email,
+              invitedEmail: sub.invitedEmail || null,
+              inviteHash: sub.inviteHash || null,
               planName,
               startDate: startDateStr,
               endDate: endDateStr,
@@ -2236,16 +2390,45 @@ export default factories.createCoreController(
         }
 
         let newPhone = existing.invitedPhone;
+        let phoneUpdated = false;
         if (body.phoneNumber && String(body.phoneNumber).trim()) {
           const rawDigits = String(body.phoneNumber).replace(/\D/g, "");
           if (rawDigits.length >= 10) {
             newPhone = `+91${rawDigits.slice(-10)}`;
             updateData.invitedPhone = newPhone;
+            phoneUpdated = true;
           }
+        }
+
+        const rawUpdatedEmail =
+          body.invitedEmail ?? body.email ?? body.memberEmail;
+        let targetEmail = existing.invitedEmail || null;
+        if (rawUpdatedEmail !== undefined) {
+          const cleaned =
+            rawUpdatedEmail && String(rawUpdatedEmail).trim()
+              ? String(rawUpdatedEmail).trim().toLowerCase()
+              : null;
+          if (cleaned && !EMAIL_REGEX.test(cleaned)) {
+            return ctx.badRequest("Please enter a valid email address");
+          }
+          targetEmail = cleaned;
+          updateData.invitedEmail = cleaned;
         }
 
         if (body.endDate && String(body.endDate).trim()) {
           updateData.endDate = String(body.endDate).trim().split("T")[0];
+        }
+
+        const shouldResend = Boolean(
+          body.resendInvite || phoneUpdated || rawUpdatedEmail !== undefined,
+        );
+        let inviteHash = existing.inviteHash || null;
+        let inviteLink: string | null = null;
+        if (newPhone && (phoneUpdated || !inviteHash || shouldResend)) {
+          const built = buildOfflineInviteLink(newPhone);
+          inviteHash = built.inviteHash;
+          inviteLink = built.inviteLink;
+          updateData.inviteHash = inviteHash;
         }
 
         // Update in DB
@@ -2263,15 +2446,10 @@ export default factories.createCoreController(
 
         // Resend invite if requested
         let inviteResult = null;
-        if (body.resendInvite || body.phoneNumber) {
-          // Build app invite link
-          const inviteBase = getClientAppInviteLink();
-          const inviteLink = `${inviteBase}${
-            inviteBase.includes("?") ? "&" : "?"
-          }phone=${encodeURIComponent(newPhone)}`;
-
-          inviteResult = await sendTwilioOfflineMemberInvite({
+        if (shouldResend && inviteLink) {
+          const dispatchRes = await dispatchOfflineMemberInvites({
             phone: newPhone,
+            email: targetEmail,
             memberName:
               updateData.invitedName || existing.invitedName || "Member",
             gymName: existing.club_owner?.clubName || "your gym",
@@ -2282,6 +2460,12 @@ export default factories.createCoreController(
             inviteLink,
             channel: body.channel || "both",
           });
+          inviteResult = {
+            smsSent: dispatchRes.smsSent,
+            whatsappSent: dispatchRes.whatsappSent,
+            emailSent: dispatchRes.emailSent,
+            errors: dispatchRes.errors,
+          };
         }
 
         return ctx.send({
@@ -2364,6 +2548,64 @@ export default factories.createCoreController(
       } catch (error) {
         strapi.log.error("CANCEL OFFLINE INVITE ERROR:", error);
         return ctx.internalServerError("Failed to cancel offline invite");
+      }
+    },
+
+    /* =======================================================
+       4B. PUBLIC: DECODE / RESOLVE INVITE HASH TO PHONE NUMBER
+       Endpoint: GET /api/client/invite/:hash
+    ======================================================= */
+    async resolveInviteHash(ctx: Context) {
+      try {
+        const hash = String(
+          ctx.params.hash || ctx.query.hash || "",
+        ).trim();
+
+        if (!hash || !/^[0-9A-Za-z]{8}$/.test(hash)) {
+          return ctx.badRequest("Invalid invite hash");
+        }
+
+        // 1. Check DB first so any updated phone number or cancelled status is respected
+        const sub: any = await strapi.db.query(LOCAL_SUB_UID).findOne({
+          where: { inviteHash: hash },
+          populate: { client_detail: true },
+          orderBy: { id: "desc" },
+        });
+
+        if (sub) {
+          if (
+            sub.subscriptionStatus === "cancelled" ||
+            sub.subscriptionStatus === "rejected"
+          ) {
+            return ctx.notFound("This invitation has been cancelled");
+          }
+
+          const rawPhone = sub.invitedPhone || sub.client_detail?.phoneNumber;
+          if (rawPhone) {
+            const digits = String(rawPhone).replace(/\D/g, "").slice(-10);
+            const cleanPhone = digits.length === 10 ? `+91${digits}` : rawPhone;
+            return ctx.send({
+              ok: true,
+              hash,
+              phone: cleanPhone,
+            });
+          }
+        }
+
+        // 2. Fallback to deterministic hash decoding
+        const decodedPhone = decodeInviteHash(hash);
+        if (!decodedPhone) {
+          return ctx.notFound("Invalid or expired invite link");
+        }
+
+        return ctx.send({
+          ok: true,
+          hash,
+          phone: decodedPhone,
+        });
+      } catch (error) {
+        strapi.log.error("RESOLVE INVITE HASH ERROR:", error);
+        return ctx.internalServerError("Failed to resolve invite link");
       }
     },
 

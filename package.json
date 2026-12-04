@@ -70,8 +70,6 @@
     "protobufjs@7.6.6": true,
     "@swc/core@1.16.22": true,
     "core-js-pure@3.51.0": true,
-    "esbuild@0.20.2": true,
-    "esbuild@0.28.2": true,
-    "esbuild@0.21.5": true
+    "esbuild@0.25.12": true
   }
 }

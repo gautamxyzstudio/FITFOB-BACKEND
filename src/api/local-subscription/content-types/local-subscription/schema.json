@@ -105,6 +105,13 @@
     "invitedName": {
       "type": "string"
     },
+    "invitedEmail": {
+      "type": "email"
+    },
+    "inviteHash": {
+      "type": "string",
+      "maxLength": 16
+    },
     "amountDue": {
       "type": "decimal"
     },

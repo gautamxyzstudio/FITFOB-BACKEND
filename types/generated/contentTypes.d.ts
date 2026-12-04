@@ -1612,8 +1612,13 @@ export interface ApiLocalSubscriptionLocalSubscription
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     endDate: Schema.Attribute.Date;
+    invitedEmail: Schema.Attribute.Email;
     invitedName: Schema.Attribute.String;
     invitedPhone: Schema.Attribute.String;
+    inviteHash: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 16;
+      }>;
     local_membership_plan: Schema.Attribute.Relation<
       'manyToOne',
       'api::local-membership-plan.local-membership-plan'
