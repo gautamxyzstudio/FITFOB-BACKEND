@@ -11,7 +11,6 @@ import { sendTwilioOtp } from "../../../services/twilio-sms";
 import { getOtpEmailTemplate } from "../../../utils/otpEmailTemplate";
 
 const PENDING_UID = "api::pending-client-detail.pending-client-detail";
-const CLIENT_UID = "api::client-detail.client-detail";
 
 const UPLOAD_FOLDER_ID = 2;
 
@@ -56,9 +55,15 @@ function getUserRegistrationType(user: any): "email" | "phone" {
   return "phone";
 }
 
+/* ---------- ENV-GATED OTP BYPASS (NON-PRODUCTION ONLY) ---------- */
+function isOtpBypassEnabled(): boolean {
+  return process.env.SKIP_OTP_FOR_TESTING === "true";
+}
+
 /* ---------- CHECK STEP 1 PHONE / EMAIL VERIFICATION ---------- */
 function isPhoneOrEmailVerified(draft: any, user: any): boolean {
   if (!draft?.phoneNumber || !draft?.email || !user) return false;
+  if (isOtpBypassEnabled()) return true;
 
   const regType = getUserRegistrationType(user);
 
@@ -530,28 +535,50 @@ export default {
       // Check user registration identifier type:
       const regType = getUserRegistrationType(user);
 
+      // TEMPORARY TESTING BYPASS: Controlled by SKIP_OTP_FOR_TESTING in .env (non-production only).
+      const SKIP_OTP_FOR_TESTING = isOtpBypassEnabled();
+
+      const isPhoneVerifiedInDb =
+        regType === "phone" ||
+        (Boolean(draft.isPhoneVerified) &&
+          normalizePhone(draft.phoneNumber || "") === submittedPhone);
+      const isEmailVerifiedInDb =
+        regType === "email" ||
+        (Boolean(draft.isEmailVerified) &&
+          (draft.email || "").toLowerCase() === submittedEmail);
+
       // Verify that the required identifier was verified via OTP endpoint
-      if (regType === "email") {
-        const isPhoneVerified =
-          Boolean(draft.isPhoneVerified) &&
-          normalizePhone(draft.phoneNumber || "") === submittedPhone;
+      if (!SKIP_OTP_FOR_TESTING) {
+        if (regType === "email") {
+          const isPhoneVerified =
+            Boolean(draft.isPhoneVerified) &&
+            normalizePhone(draft.phoneNumber || "") === submittedPhone;
 
-        if (!isPhoneVerified) {
-          return ctx.badRequest(
-            "Please verify your phone number via OTP first before submitting basic info.",
-          );
-        }
-      } else {
-        const isEmailVerified =
-          Boolean(draft.isEmailVerified) &&
-          (draft.email || "").toLowerCase() === submittedEmail;
+          if (!isPhoneVerified) {
+            return ctx.badRequest(
+              "Please verify your phone number via OTP first before submitting basic info.",
+            );
+          }
+        } else {
+          const isEmailVerified =
+            Boolean(draft.isEmailVerified) &&
+            (draft.email || "").toLowerCase() === submittedEmail;
 
-        if (!isEmailVerified) {
-          return ctx.badRequest(
-            "Please verify your email address via OTP first before submitting basic info.",
-          );
+          if (!isEmailVerified) {
+            return ctx.badRequest(
+              "Please verify your email address via OTP first before submitting basic info.",
+            );
+          }
         }
       }
+
+      // Never trust frontend verification flags; only persist genuine verification state
+      const persistPhoneVerified = SKIP_OTP_FOR_TESTING
+        ? isPhoneVerifiedInDb
+        : true;
+      const persistEmailVerified = SKIP_OTP_FOR_TESTING
+        ? isEmailVerifiedInDb
+        : true;
 
       // Direct SQL update to pending_client_details
       await strapi.db.connection.raw(
@@ -561,12 +588,20 @@ export default {
            gender = ?,
            phone_number = ?,
            email = ?,
-           is_phone_verified = true,
-           is_email_verified = true,
+           is_phone_verified = ?,
+           is_email_verified = ?,
            current_step = GREATEST(COALESCE(current_step, 1), 2),
            updated_at = NOW()
          WHERE id = ?`,
-        [body.name, body.gender, submittedPhone, submittedEmail, draft.id],
+        [
+          body.name,
+          body.gender,
+          submittedPhone,
+          submittedEmail,
+          persistPhoneVerified,
+          persistEmailVerified,
+          draft.id,
+        ],
       );
 
       return ctx.send({
