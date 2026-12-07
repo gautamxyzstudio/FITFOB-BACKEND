@@ -78,7 +78,7 @@ function formatTimeAgo(dateVal: any): string {
   return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
 }
 
-const DEFAULT_INVITE_URL = "https://fftdev.xyzdemowebsites.com/invite";
+const DEFAULT_INVITE_URL = "https://fftdev.xyzdemowebsites.com";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getClientAppInviteLink(): string {
