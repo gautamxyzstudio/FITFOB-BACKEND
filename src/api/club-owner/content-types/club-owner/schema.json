@@ -39,6 +39,9 @@
     "clubName": {
       "type": "string"
     },
+    "gstNumber": {
+      "type": "string"
+    },
     "weekdayScheduling": {
       "type": "json"
     },

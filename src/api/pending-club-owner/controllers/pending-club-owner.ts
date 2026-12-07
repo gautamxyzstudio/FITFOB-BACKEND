@@ -149,6 +149,7 @@ function mapDraftRow(row: any) {
     clubName: row.club_name,
     ownerName: row.owner_name,
     phoneNumber: row.phone_number,
+    gstNumber: row.gst_number ?? null,
     email: row.email,
     latitude: row.latitude,
     longitude: row.longitude,
@@ -347,6 +348,7 @@ async function getEditableDraft(ctx: Context, includeLogo = false) {
       p.club_name,
       p.owner_name,
       p.phone_number,
+      p.gst_number,
       p.email,
       p.latitude,
       p.longitude,
@@ -703,6 +705,7 @@ export async function createClubOwnerFromPending(
       state: draft.state,
       logo: logoId,
       club_photos: photoIds,
+      gstNumber: draft.gstNumber ?? null,
       club_owner_documents: docIds,
       publishedAt: new Date(),
     },
@@ -880,6 +883,11 @@ export default {
 
       const submittedPhone = normalizePhone(String(body.phoneNumber).trim());
       const submittedEmail = String(body.email).trim().toLowerCase();
+      const rawGst = body.gstNumber ?? body.gst_number ?? body.gst;
+      const submittedGst =
+        rawGst !== undefined
+          ? String(rawGst || "").trim().toUpperCase() || null
+          : draft.gstNumber ?? null;
 
       // Check user registration identifier type:
       const regType = getUserRegistrationType(user);
@@ -946,6 +954,7 @@ export default {
            SET club_name = ?,
                owner_name = ?,
                phone_number = ?,
+               gst_number = ?,
                email = ?,
                is_phone_verified = true,
                is_email_verified = true,
@@ -956,6 +965,7 @@ export default {
             body.clubName,
             body.ownerName,
             submittedPhone,
+            submittedGst,
             submittedEmail,
             draft.id,
           ],
@@ -968,6 +978,7 @@ export default {
            SET club_name = ?,
                owner_name = ?,
                phone_number = ?,
+               gst_number = ?,
                email = ?,
                is_phone_verified = true,
                is_email_verified = true,
@@ -978,6 +989,7 @@ export default {
             body.clubName,
             body.ownerName,
             submittedPhone,
+            submittedGst,
             submittedEmail,
             draft.id,
           ],
@@ -2193,6 +2205,7 @@ export default {
           currentStep: item.currentStep,
           ownerName: item.ownerName,
           clubName: item.clubName,
+          gstNumber: item.gstNumber || null,
           logo: item.logo?.formats?.thumbnail?.url || item.logo?.url || null,
           createdAt: item.createdAt,
           clubAddress: item.clubAddress,

@@ -63,6 +63,9 @@
     "phoneNumber": {
       "type": "string"
     },
+    "gstNumber":{
+      "type":"string"
+    },
     "email": {
       "type": "email"
     },

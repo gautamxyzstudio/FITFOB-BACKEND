@@ -100,10 +100,12 @@ function buildOfflineInviteLink(phone: string): {
 } {
   const inviteHash = encodeInvitePhone(phone);
   const inviteBase = getClientAppInviteLink();
-  const separator = inviteBase.includes("?") ? "&" : "?";
+  const [basePath, queryString] = inviteBase.split("?");
+  const cleanBasePath = basePath.replace(/\/+$/, "");
+  const pathUrl = `${cleanBasePath}/${encodeURIComponent(inviteHash)}`;
   return {
     inviteHash,
-    inviteLink: `${inviteBase}${separator}${encodeURIComponent(inviteHash)}`,
+    inviteLink: queryString ? `${pathUrl}?${queryString}` : pathUrl,
   };
 }
 

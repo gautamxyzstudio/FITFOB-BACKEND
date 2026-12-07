@@ -1882,15 +1882,6 @@ export default factories.createCoreController(
           });
         }
 
-        // finalData = finalData.map((item) => {
-        //   const obj = JSON.parse(JSON.stringify(item));
-
-        //   return {
-        //     ...obj,
-        //     isRead: (obj.read_by_admins || []).length > 0,
-        //   };
-        // });
-
         ctx.body = finalData;
       } catch (err) {
         strapi.log.error("FETCH VERIFIED CLUB OWNERS ERROR:", err);
@@ -3269,6 +3260,7 @@ export default factories.createCoreController(
           { key: "clubName", label: "clubName" },
           { key: "ownerName", label: "ownerName" },
           { key: "phoneNumber", label: "phoneNumber" },
+          { key: "gstNumber", label: "gstNumber" },
           { key: "email", label: "email" },
           { key: "clubAddress", label: "clubAddress" },
           { key: "city", label: "city" },
@@ -3355,6 +3347,7 @@ export default factories.createCoreController(
           "clubName",
           "ownerName",
           "phoneNumber",
+          "gstNumber",
           "email",
           "clubAddress",
           "city",

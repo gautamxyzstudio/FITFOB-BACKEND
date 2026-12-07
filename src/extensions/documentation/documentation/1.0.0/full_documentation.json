@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-04T11:11:55.646Z"
+    "x-generation-date": "2026-12-07T11:01:38.527Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -21091,6 +21091,9 @@
               "clubName": {
                 "type": "string"
               },
+              "gstNumber": {
+                "type": "string"
+              },
               "weekdayScheduling": {},
               "facilities": {},
               "services": {},
@@ -21567,6 +21570,9 @@
             }
           },
           "clubName": {
+            "type": "string"
+          },
+          "gstNumber": {
             "type": "string"
           },
           "weekdayScheduling": {},
@@ -27370,6 +27376,9 @@
               "phoneNumber": {
                 "type": "string"
               },
+              "gstNumber": {
+                "type": "string"
+              },
               "email": {
                 "type": "string",
                 "format": "email"
@@ -27692,6 +27701,9 @@
             "type": "string"
           },
           "phoneNumber": {
+            "type": "string"
+          },
+          "gstNumber": {
             "type": "string"
           },
           "email": {

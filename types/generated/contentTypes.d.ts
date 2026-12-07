@@ -917,6 +917,7 @@ export interface ApiClubOwnerClubOwner extends Struct.CollectionTypeSchema {
       'manyToMany',
       'api::client-detail.client-detail'
     >;
+    gstNumber: Schema.Attribute.String;
     gym_contracts: Schema.Attribute.Relation<
       'oneToMany',
       'api::gym-contract.gym-contract'
@@ -2083,6 +2084,7 @@ export interface ApiPendingClubOwnerPendingClubOwner
     currentStep: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
     email: Schema.Attribute.Email;
     facilities: Schema.Attribute.JSON;
+    gstNumber: Schema.Attribute.String;
     isEmailVerified: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     isPhoneVerified: Schema.Attribute.Boolean &

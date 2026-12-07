@@ -78,14 +78,14 @@ export function getOfflineInviteEmailTemplate(payload: EmailInvitePayload): stri
               <!-- CTA Button -->
               <div style="text-align: center; margin: 24px 0;">
                 <a href="${inviteLink}" style="display: inline-block; background-color: #e23744; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 14px 28px; border-radius: 10px;">
-                  Claim Digital Gym Pass
+                  Enroll Now
                 </a>
               </div>
 
-              <p style="margin: 16px 0 6px 0; font-size: 12px; color: #7a828a;">
+              <p style="margin: 16px 0 6px 0; font-size: 12px; color: #7a828a; text-align: center;">
                 If the button doesn&apos;t work, copy and open this link in your phone browser:
               </p>
-              <p style="margin: 0; font-size: 12px; word-break: break-all;">
+              <p style="margin: 0; font-size: 12px; word-break: break-all; text-align: center;">
                 <a href="${inviteLink}" style="color: #e23744; text-decoration: underline;">${inviteLink}</a>
               </p>
             </td>
