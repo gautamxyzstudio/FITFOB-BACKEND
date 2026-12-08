@@ -1,3 +1,5 @@
+import { sendClientCheckinPushNotification } from "../../../utils/push-notification";
+
 export default () => ({
   /* ====================================== */
   /* COMMON HELPERS */
@@ -96,6 +98,82 @@ export default () => ({
     const month = String(nowIST.getUTCMonth() + 1).padStart(2, "0");
     const day = String(nowIST.getUTCDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
+  },
+
+  async resolveClientUserId(client: any): Promise<number | null> {
+    if (client?.user?.id) {
+      return Number(client.user.id);
+    }
+
+    if (client?.id) {
+      const userByRel: any = await strapi.db
+        .query("plugin::users-permissions.user")
+        .findOne({
+          where: { client_detail: client.id },
+          select: ["id"],
+        });
+      if (userByRel?.id) {
+        return Number(userByRel.id);
+      }
+
+      try {
+        const lnkRes = await strapi.db.connection.raw(
+          `SELECT user_id FROM up_users_client_detail_lnk WHERE client_detail_id = ? LIMIT 1`,
+          [client.id],
+        );
+        const linkedUserId = lnkRes?.rows?.[0]?.user_id;
+        if (linkedUserId) {
+          return Number(linkedUserId);
+        }
+      } catch (_) {}
+    }
+
+    return null;
+  },
+
+  async finalizeCheckinNotificationAndLog(params: {
+    client: any;
+    clubOwner: any;
+    checkin: any;
+    checkinType: "membership" | "trial";
+    gymName: string;
+  }) {
+    const { client, clubOwner, checkin, checkinType, gymName } = params;
+    const label = checkinType === "trial" ? "Free Trial" : "Membership";
+
+    try {
+      await strapi
+        .service("api::activity-log.activity-log")
+        .createActivityLog({
+          actorType: "client",
+          actorId: client.documentId || client.id,
+          actionType: "checkin",
+          entityName: "client-checkin",
+          entityId: checkin?.documentId || checkin?.id,
+          description: `Checked in to ${gymName} (${label})`,
+        });
+    } catch (actErr) {
+      strapi.log.warn("[Checkin] Activity logging failed:", actErr);
+    }
+
+    try {
+      const clientUserId = await this.resolveClientUserId(client);
+      if (clientUserId) {
+        await sendClientCheckinPushNotification({
+          userId: clientUserId,
+          gymName,
+          checkinType,
+          checkinId: checkin?.documentId || checkin?.id,
+          clubId: clubOwner?.documentId || clubOwner?.id,
+        });
+      } else {
+        strapi.log.warn(
+          `[Checkin] Could not resolve user ID for client ${client?.id} to send push notification`
+        );
+      }
+    } catch (pushErr) {
+      strapi.log.warn("[Checkin] Client push notification failed:", pushErr);
+    }
   },
 
   async checkRecentCheckin(clientId: number) {
@@ -273,23 +351,17 @@ export default () => ({
         },
       );
 
-      try {
-        await strapi
-          .service("api::activity-log.activity-log")
-          .createActivityLog({
-            actorType: "client",
-            actorId: client.documentId || client.id,
-            actionType: "checkin",
-            entityName: "client-checkin",
-            entityId: checkin?.documentId || checkin?.id,
-            description: `Checked in to ${gymName} (Membership)`,
-          });
-      } catch (actErr) {
-        strapi.log.warn("[Checkin] Activity logging failed:", actErr);
-      }
+      await this.finalizeCheckinNotificationAndLog({
+        client,
+        clubOwner,
+        checkin,
+        checkinType: "membership",
+        gymName,
+      });
 
       return {
         checkinType: "membership",
+        checkinId: checkin?.documentId || checkin?.id || null,
         clientName,
         selfieUrl,
         membershipId: activeMembership.membershipId || activeMembership.id,
@@ -348,23 +420,17 @@ export default () => ({
         },
       );
 
-      try {
-        await strapi
-          .service("api::activity-log.activity-log")
-          .createActivityLog({
-            actorType: "client",
-            actorId: client.documentId || client.id,
-            actionType: "checkin",
-            entityName: "client-checkin",
-            entityId: checkin?.documentId || checkin?.id,
-            description: `Checked in to ${gymName} (Free Trial)`,
-          });
-      } catch (actErr) {
-        strapi.log.warn("[Checkin] Activity logging failed:", actErr);
-      }
+      await this.finalizeCheckinNotificationAndLog({
+        client,
+        clubOwner,
+        checkin,
+        checkinType: "trial",
+        gymName,
+      });
 
       return {
         checkinType: "trial",
+        checkinId: checkin?.documentId || checkin?.id || null,
         clientName,
         selfieUrl,
         trialDate: bookedTrial.trialDate,

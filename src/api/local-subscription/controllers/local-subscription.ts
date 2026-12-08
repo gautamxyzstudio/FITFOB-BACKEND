@@ -3733,6 +3733,8 @@ export default factories.createCoreController(
             await sendClientMembershipDecisionPush(clientUserId, "approved", {
               gymName: sub.club_owner?.clubName || "Gym",
               planName: planTitle,
+              clubId: sub.club_owner?.documentId || sub.club_owner?.id,
+              subscriptionId: sub.documentId || sub.id,
             });
           } catch (pushErr) {
             strapi.log.warn("[Approve] Push notification warning:", pushErr);
@@ -3883,6 +3885,8 @@ export default factories.createCoreController(
               gymName: sub.club_owner?.clubName || "Gym",
               planName: planTitle,
               reason,
+              clubId: sub.club_owner?.documentId || sub.club_owner?.id,
+              subscriptionId: sub.documentId || sub.id,
             });
           } catch (pushErr) {
             strapi.log.warn("[Reject] Push notification warning:", pushErr);

@@ -470,7 +470,9 @@ export async function sendClubOwnerTrialBookedNotification(
     // Deep linking data contract for the mobile app
     const data = {
       screen: "TrialManagerScreen",
+      route: "/TrialManagerScreen",
       type: "GYM_TRIAL_BOOKED",
+      trialId: String(trial?.documentId || trial?.id || ""),
       trialDate: String(trialDate || ""),
       clientName: String(clientName),
     };
@@ -533,7 +535,9 @@ export async function sendClubOwnerTrialCancelledNotification(
 
     const data = {
       screen: "TrialManagerScreen",
+      route: "/TrialManagerScreen",
       type: "GYM_TRIAL_CANCELLED",
+      trialId: String(trial?.documentId || trial?.id || ""),
       trialDate: String(trialDate || ""),
       clientName: String(clientName),
       reason: String(reason || ""),
@@ -582,7 +586,9 @@ export async function sendClubOwnerTrialRescheduledNotification(
 
     const data = {
       screen: "TrialManagerScreen",
+      route: "/TrialManagerScreen",
       type: "GYM_TRIAL_RESCHEDULED",
+      trialId: String(trial?.documentId || trial?.id || ""),
       oldDate: String(oldDate || ""),
       newDate: String(newDate || ""),
       clientName: String(clientName),
@@ -621,7 +627,7 @@ export async function sendClubOwnerPayAtGymNotification(
   info: ClubOwnerPayAtGymRequestInfo
 ) {
   try {
-    const { client, planName, amount } = info;
+    const { client, planName, amount, subscription } = info;
     const rawClientName =
       client?.name ||
       client?.fullName ||
@@ -635,7 +641,10 @@ export async function sendClubOwnerPayAtGymNotification(
 
     const data = {
       screen: "PendingApprovalsScreen",
+      route: "/offline-members",
+      tab: "pending",
       type: "MEMBERSHIP_PAY_AT_GYM",
+      subscriptionId: String(subscription?.documentId || subscription?.id || ""),
       clientName: String(clientName),
       planName: String(planName),
       amount: String(amount),
@@ -665,11 +674,17 @@ export async function sendClubOwnerPayAtGymNotification(
 export async function sendClientMembershipDecisionPush(
   userId: number,
   decision: "approved" | "rejected",
-  details: { gymName: string; planName: string; reason?: string }
+  details: {
+    gymName: string;
+    planName: string;
+    reason?: string;
+    clubId?: string | number;
+    subscriptionId?: string | number;
+  }
 ) {
   if (!userId) return;
   try {
-    const { gymName, planName, reason } = details;
+    const { gymName, planName, reason, clubId, subscriptionId } = details;
     let title = "";
     let body = "";
 
@@ -684,6 +699,13 @@ export async function sendClientMembershipDecisionPush(
     }
 
     const { sendPushNotification } = await import("./push-notification");
+    const clubIdStr =
+      clubId !== undefined && clubId !== null ? String(clubId) : "";
+    const subIdStr =
+      subscriptionId !== undefined && subscriptionId !== null
+        ? String(subscriptionId)
+        : "";
+
     return await sendPushNotification(userId, {
       title,
       body,
@@ -693,6 +715,17 @@ export async function sendClientMembershipDecisionPush(
             ? "MEMBERSHIP_APPROVED"
             : "MEMBERSHIP_REJECTED",
         screen: decision === "approved" ? "QRScreen" : "GymDetailScreen",
+        route:
+          decision === "approved"
+            ? "/(tabs)/scan"
+            : clubIdStr
+            ? "/gym/gym-detail"
+            : "/(tabs)/membership",
+        clubId: clubIdStr,
+        gymId: clubIdStr,
+        subscriptionId: subIdStr,
+        gymName: String(gymName || ""),
+        planName: String(planName || ""),
       },
     });
   } catch (err) {
