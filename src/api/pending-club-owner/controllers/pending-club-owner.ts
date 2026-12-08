@@ -770,7 +770,7 @@ export default {
           );
         }
 
-        const [docsRes, photosRes] = await Promise.all([
+        const [docsRes, photosRes, logoRes] = await Promise.all([
           strapi.db.connection.raw(
             `SELECT 
               d.id,
@@ -835,12 +835,24 @@ export default {
             ORDER BY p.created_at DESC`,
             [draft.id],
           ),
+          strapi.db.connection.raw(
+            `SELECT f.url
+             FROM files_related_mph frm
+             JOIN files f ON f.id = frm.file_id
+             WHERE frm.related_id = ?
+               AND frm.related_type = 'api::pending-club-owner.pending-club-owner'
+               AND frm.field = 'logo'
+             ORDER BY f.id DESC
+             LIMIT 1`,
+            [draft.id],
+          ),
         ]);
 
         const docs = mapDocumentsWithFiles(docsRes?.rows || []);
         const photos = groupPhotosWithFiles(photosRes?.rows || []);
 
         draft.user = user;
+        draft.logo = logoRes?.rows?.[0]?.url || null;
         draft.club_owner_documents = docs;
         draft.club_photos = photos;
         draft.clubPhotos = photos;
