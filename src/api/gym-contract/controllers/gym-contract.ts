@@ -10,6 +10,10 @@ import {
   logAdminActivity,
   getAdminActivityUserId,
 } from "../../../utils/admin-activity-log";
+import {
+  calculateDefaultCommission,
+  FREE_PROMO_USER_LIMIT,
+} from "../../../utils/membership-pricing";
 
 function toNumber(value: unknown): number {
   const result = Number(value);
@@ -87,7 +91,7 @@ export default factories.createCoreController(
           const fitfobCommission =
             commissionMode === "custom"
               ? toNumber(rate.customCommission)
-              : toNumber(price.defaultCommission);
+              : calculateDefaultCommission(customerPrice);
 
           if (fitfobCommission < 0 || fitfobCommission > customerPrice) {
             throw new Error(`Invalid commission for ${duration}.`);
@@ -117,8 +121,12 @@ export default factories.createCoreController(
 
             zeroCommissionDeal: {
               enabled: promotion?.isActive === true,
-              userLimit: promotion?.userLimit ?? 0,
+              userLimit: Math.min(
+                Number(promotion?.userLimit ?? 0),
+                FREE_PROMO_USER_LIMIT,
+              ),
               usedUserCount: promotion?.usedUserCount ?? 0,
+              reservedUserCount: promotion?.reservedUserCount ?? 0,
             },
 
             plans,
@@ -244,17 +252,24 @@ export default factories.createCoreController(
                 "zeroCommissionDeal.userLimit must be a non-negative integer.",
               );
             }
+            if (userLimit > FREE_PROMO_USER_LIMIT) {
+              return ctx.badRequest(
+                `zeroCommissionDeal.userLimit cannot exceed ${FREE_PROMO_USER_LIMIT}.`,
+              );
+            }
 
             const usedUserCount = Number(existingPromotion.usedUserCount ?? 0);
+            const reservedUserCount = Number(
+              existingPromotion.reservedUserCount ?? 0,
+            );
 
-            if (userLimit <= usedUserCount) {
+            if (userLimit < usedUserCount + reservedUserCount) {
               return ctx.badRequest(
-                "User limit cannot be lower than used users.",
+                "User limit cannot be lower than used and reserved users.",
               );
             }
 
             updateData.userLimit = userLimit;
-            updateData.reservedUserCount = userLimit - usedUserCount;
           }
 
           if (Object.keys(updateData).length === 0) {
@@ -429,7 +444,7 @@ export default factories.createCoreController(
             const fitfobCommission =
               rate.commissionMode === "custom"
                 ? Number(rate.customCommission)
-                : Number(membershipPrice.defaultCommission);
+                : calculateDefaultCommission(customerPrice);
 
             return {
               duration: membershipPrice.duration,
@@ -612,14 +627,24 @@ export default factories.createCoreController(
         let zeroCommissionOffer: any = undefined;
 
         if (promotion) {
-          const userLimit = Number(promotion.userLimit || 0);
+          const userLimit = Math.min(
+            Number(promotion.userLimit || 0),
+            FREE_PROMO_USER_LIMIT,
+          );
           const usedUserCount = Number(promotion.usedUserCount || 0);
+          const reservedUserCount = Number(
+            promotion.reservedUserCount || 0,
+          );
 
           zeroCommissionOffer = {
             userLimit,
             usedUserCount,
-            remainingUserCount: Math.max(0, userLimit - usedUserCount),
-            completed: usedUserCount >= userLimit,
+            reservedUserCount,
+            remainingUserCount: Math.max(
+              0,
+              userLimit - usedUserCount - reservedUserCount,
+            ),
+            completed: usedUserCount + reservedUserCount >= userLimit,
           };
         }
 
@@ -644,7 +669,7 @@ export default factories.createCoreController(
           const fitfobCommission =
             rate.commissionMode === "custom"
               ? Number(rate.customCommission)
-              : Number(price.defaultCommission);
+              : calculateDefaultCommission(customerPrice);
 
           if (
             !Number.isFinite(customerPrice) ||

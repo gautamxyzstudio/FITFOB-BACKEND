@@ -40,6 +40,12 @@ Strapi gives you many possible deployment options for your project including [St
 yarn strapi deploy
 ```
 
+## Gym membership payments
+
+Online gym membership orders use Razorpay Route order transfers. Enable Route and create a linked account for each gym before accepting online purchases. An Admin or SuperAdmin must set that gym's `razorpayRouteAccountId` using `PUT /api/club-owners/:id`.
+
+The first two unique clients per gym contract reserve a zero-commission slot when checkout starts; a failed payment attempt keeps the same order and reservation available for retry. Abandoned orders do not automatically release a slot while they may still be payable. Later checkouts use a default commission of one-sixth of the customer price (16.67% when displayed), rounded to paise. Gateway fees and GST are not deducted from these split amounts in this phase; Fitfob must cover payment-processing costs separately. Configure the Razorpay webhook endpoint for `payment.captured`, `transfer.processed`, and `transfer.failed`.
+
 ## 📚 Learn more
 
 - [Resource center](https://strapi.io/resource-center) - Strapi resource center.
@@ -59,3 +65,33 @@ Feel free to check out the [Strapi GitHub repository](https://github.com/strapi/
 ---
 
 <sub>🤫 Psst! [Strapi is hiring](https://strapi.io/careers).</sub>
+# Mock membership checkout (non-production only)
+
+`POST /api/membership-checkout/mock-buy` is available only when `NODE_ENV` is
+not `production` and `ENABLE_MOCK_MEMBERSHIP_PAYMENTS=true`. It requires the
+same authenticated client and request fields as `/api/membership-checkout/buy`:
+
+```json
+{
+  "data": {
+    "gym_contract_plan_rate": "<plan-rate-document-id>",
+    "idempotencyKey": "<unique-checkout-key>"
+  }
+}
+```
+
+Mock checkouts still create pending `gym_memberships` rows and reserve any
+eligible promotion slot. Use only an isolated non-production database with
+test clients, contracts, and plan rates. Never point this endpoint at a
+production database. To clean up, first stop test requests, identify mock rows
+with `payment_provider = 'mock'` (or `paymentProvider = 'mock'` via Strapi),
+and delete only the test rows. For each deleted row with `promotion_applied =
+true`, decrement that promotion's `reserved_user_count` by one (clamped at zero);
+do not alter `used_user_count`. Do not delete unrelated or Razorpay rows. Prefer
+resetting the isolated test database after the test run.
+
+Mock responses are marked `mock: true`; payment and membership remain pending.
+They do not indicate payment capture or create a real Razorpay order or transfer.
+Use a unique idempotency key per checkout; retries for the same client, contract,
+and plan reuse the existing checkout, while reusing the key for a different
+checkout is rejected.

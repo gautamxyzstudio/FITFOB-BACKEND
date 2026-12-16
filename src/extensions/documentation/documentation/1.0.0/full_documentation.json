@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-08T05:49:31.301Z"
+    "x-generation-date": "2026-12-16T04:48:36.414Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -24,7 +24,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:1371/api",
+      "url": "http://localhost:1374/api",
       "description": "Development server"
     }
   ],
@@ -21094,6 +21094,9 @@
               "gstNumber": {
                 "type": "string"
               },
+              "razorpayRouteAccountId": {
+                "type": "string"
+              },
               "weekdayScheduling": {},
               "facilities": {},
               "services": {},
@@ -21573,6 +21576,9 @@
             "type": "string"
           },
           "gstNumber": {
+            "type": "string"
+          },
+          "razorpayRouteAccountId": {
             "type": "string"
           },
           "weekdayScheduling": {},
@@ -22882,6 +22888,10 @@
                   "promotion"
                 ]
               },
+              "commissionRate": {
+                "type": "number",
+                "format": "float"
+              },
               "customerPrice": {
                 "type": "number",
                 "format": "float"
@@ -22982,6 +22992,10 @@
               "custom",
               "promotion"
             ]
+          },
+          "commissionRate": {
+            "type": "number",
+            "format": "float"
           },
           "customerPrice": {
             "type": "number",
@@ -24309,6 +24323,40 @@
                 "type": "number",
                 "format": "float"
               },
+              "commissionModeSnapshot": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "custom",
+                  "promotion"
+                ]
+              },
+              "commissionRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "commissionAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "promotionApplied": {
+                "type": "boolean"
+              },
+              "gym_promotion": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "example": "string or id"
+              },
               "currency": {
                 "type": "string"
               },
@@ -24350,6 +24398,23 @@
                 "type": "string"
               },
               "providerOrderId": {
+                "type": "string"
+              },
+              "paymentReference": {
+                "type": "string"
+              },
+              "providerTransferId": {
+                "type": "string"
+              },
+              "transferStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "processed",
+                  "failed"
+                ]
+              },
+              "transferError": {
                 "type": "string"
               },
               "paymentIdempotencyKey": {
@@ -24465,6 +24530,32 @@
             "type": "number",
             "format": "float"
           },
+          "commissionModeSnapshot": {
+            "type": "string",
+            "enum": [
+              "default",
+              "custom",
+              "promotion"
+            ]
+          },
+          "commissionRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "commissionAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "promotionApplied": {
+            "type": "boolean"
+          },
+          "gym_promotion": {
+            "$ref": "#/components/schemas/GymPromotion"
+          },
           "currency": {
             "type": "string"
           },
@@ -24506,6 +24597,23 @@
             "type": "string"
           },
           "providerOrderId": {
+            "type": "string"
+          },
+          "paymentReference": {
+            "type": "string"
+          },
+          "providerTransferId": {
+            "type": "string"
+          },
+          "transferStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processed",
+              "failed"
+            ]
+          },
+          "transferError": {
             "type": "string"
           },
           "paymentIdempotencyKey": {

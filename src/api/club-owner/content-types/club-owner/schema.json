@@ -42,6 +42,10 @@
     "gstNumber": {
       "type": "string"
     },
+    "razorpayRouteAccountId": {
+      "type": "string",
+      "private": true
+    },
     "weekdayScheduling": {
       "type": "json"
     },

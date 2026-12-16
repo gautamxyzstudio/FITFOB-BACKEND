@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/api/gym-contract/fhplo7x4dchtho7h6255vh3v"
+method: GET
+auth:
+  type: bearer
+order: 3000

@@ -950,6 +950,7 @@ export interface ApiClubOwnerClubOwner extends Struct.CollectionTypeSchema {
     phoneNumber: Schema.Attribute.String;
     pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    razorpayRouteAccountId: Schema.Attribute.String & Schema.Attribute.Private;
     read_by_admins: Schema.Attribute.JSON;
     sendNotifications: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<true>;
@@ -1057,6 +1058,7 @@ export interface ApiCommissionTransactionCommissionTransaction
     commissionMode: Schema.Attribute.Enumeration<
       ['default', 'custom', 'promotion']
     >;
+    commissionRate: Schema.Attribute.Decimal;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1374,6 +1376,11 @@ export interface ApiGymMembershipGymMembership
       'oneToMany',
       'api::commission-transaction.commission-transaction'
     >;
+    commissionAmountSnapshot: Schema.Attribute.Decimal;
+    commissionModeSnapshot: Schema.Attribute.Enumeration<
+      ['default', 'custom', 'promotion']
+    >;
+    commissionRateSnapshot: Schema.Attribute.Decimal;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1388,6 +1395,11 @@ export interface ApiGymMembershipGymMembership
       'manyToOne',
       'api::gym-contract.gym-contract'
     >;
+    gym_promotion: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::gym-promotion.gym-promotion'
+    >;
+    gymPayoutSnapshot: Schema.Attribute.Decimal;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1405,13 +1417,23 @@ export interface ApiGymMembershipGymMembership
     paidAt: Schema.Attribute.DateTime;
     paymentIdempotencyKey: Schema.Attribute.String & Schema.Attribute.Unique;
     paymentProvider: Schema.Attribute.String;
+    paymentReference: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
     paymentStatus: Schema.Attribute.Enumeration<
       ['pending', 'paid', 'pay_at_gym', 'failed', 'refunded']
     >;
+    promotionApplied: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     providerOrderId: Schema.Attribute.String & Schema.Attribute.Unique;
     providerPaymentId: Schema.Attribute.String;
+    providerTransferId: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     startDate: Schema.Attribute.Date;
+    transferError: Schema.Attribute.Text & Schema.Attribute.Private;
+    transferStatus: Schema.Attribute.Enumeration<
+      ['pending', 'processed', 'failed']
+    >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

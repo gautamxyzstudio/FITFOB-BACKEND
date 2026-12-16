@@ -53,6 +53,19 @@ async function findClientByUserId(userId: number) {
 
 export default {
   async buy(ctx: any) {
+    return checkout(ctx, false);
+  },
+  async mockBuy(ctx: any) {
+    if (process.env.NODE_ENV === "production" || process.env.ENABLE_MOCK_MEMBERSHIP_PAYMENTS !== "true") {
+      ctx.status = 403;
+      ctx.body = { success: false, message: "Mock membership checkout is disabled. Enable it only in a non-production environment." };
+      return;
+    }
+    return checkout(ctx, true);
+  },
+};
+
+async function checkout(ctx: any, mock: boolean) {
     try {
       const user = ctx.state.user;
 
@@ -180,7 +193,6 @@ export default {
       }
 
       const customerPrice = Number(planPrice.customerPrice);
-      const defaultCommission = Number(planPrice.defaultCommission);
       const customCommission =
         planRate.customCommission == null
           ? undefined
@@ -188,13 +200,6 @@ export default {
 
       if (!Number.isFinite(customerPrice) || customerPrice <= 0) {
         return ctx.badRequest("Invalid membership price.");
-      }
-      if (
-        !Number.isFinite(defaultCommission) ||
-        defaultCommission < 0 ||
-        defaultCommission > customerPrice
-      ) {
-        return ctx.badRequest("Invalid default commission configuration.");
       }
       if (
         planRate.commissionMode !== "default" &&
@@ -236,6 +241,12 @@ export default {
         return ctx.badRequest("This payment currency is not supported.");
       }
 
+      const linkedAccount = await strapi.db
+        .connection("club_owners")
+        .where({ id: contract.club_owner.id })
+        .select("razorpay_route_account_id")
+        .first();
+
       const result = await createMembershipOrder({
         clientDocumentId: client.document_id,
         contractDocumentId: contract.documentId,
@@ -244,29 +255,41 @@ export default {
         duration: planPrice.duration,
         durationMonths,
         customerPrice,
-        defaultCommission,
         commissionMode: planRate.commissionMode,
         customCommission,
+        routeAccountId: String(
+          linkedAccount?.razorpay_route_account_id || ""
+        ).trim(),
         currency,
+        mock,
       });
 
       return ctx.send({
         message: result.reused
-          ? "Existing payment order returned."
-          : "Membership payment order created.",
+          ? mock ? "Existing mock checkout returned; no payment was captured." : "Existing payment order returned."
+          : mock
+            ? "Mock membership checkout created; no payment was captured."
+            : "Membership payment order created.",
         data: result,
       });
     } catch (error: any) {
-      strapi.log.error("Membership purchase error:", error);
+      strapi.log.error(mock ? "Mock membership checkout error:" : "Membership purchase error:", error);
       const message =
         error?.message || "Unable to create membership order.";
 
       if (
         message.includes("active membership") ||
         message.includes("pending payment") ||
-        message.includes("already being processed")
+        message.includes("already being processed") ||
+        message.includes("idempotency key has already been used")
       ) {
         ctx.status = 409;
+        ctx.body = { success: false, message };
+        return;
+      }
+
+      if (message.includes("Razorpay Route linked-account ID")) {
+        ctx.status = 503;
         ctx.body = { success: false, message };
         return;
       }
@@ -274,5 +297,4 @@ export default {
       ctx.status = 400;
       ctx.body = { success: false, message };
     }
-  },
-};
+}

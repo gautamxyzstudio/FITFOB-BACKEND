@@ -1,0 +1,18 @@
+name: New Environment
+values:
+  - key: baseUrl
+    value: ''
+  - key: adminToken
+    value: ''
+  - key: client1Token
+    value: ''
+  - key: client2Token
+    value: ''
+  - key: client3Token
+    value: ''
+  - key: clubOwnerDocumentId
+    value: ''
+  - key: gymContractDocumentId
+    value: ''
+  - key: monthlyPlanRateDocumentId
+    value: ''

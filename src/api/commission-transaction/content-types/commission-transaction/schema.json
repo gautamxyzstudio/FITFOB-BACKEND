@@ -37,6 +37,9 @@
         "promotion"
       ]
     },
+    "commissionRate": {
+      "type": "decimal"
+    },
     "customerPrice": {
       "type": "decimal"
     },

@@ -4,6 +4,10 @@ import bcrypt from "bcryptjs";
 import axios from "axios";
 import { randomBytes } from "node:crypto";
 import {
+  calculateDefaultCommission,
+  FREE_PROMO_USER_LIMIT,
+} from "../../../utils/membership-pricing";
+import {
   normalizeWeekdayScheduling,
   orderWeekdayScheduling,
   formatWeekdaySchedulingToString,
@@ -1802,7 +1806,7 @@ async function syncGymContractForClubCategory(
           data: {
             gym_contract: contract.id,
             promotionType: "zero_commission",
-            userLimit: 20,
+            userLimit: 2,
             usedUserCount: 0,
             reservedUserCount: 0,
             isActive: true,
@@ -2015,7 +2019,7 @@ export default factories.createCoreController(
                 fitfobCommission:
                   rate.commissionMode === "custom"
                     ? Number(rate.customCommission)
-                    : Number(price.defaultCommission),
+                    : calculateDefaultCommission(Number(price.customerPrice)),
               };
             })
             .sort(
@@ -2032,7 +2036,10 @@ export default factories.createCoreController(
           if (promotion) {
             zeroCommissionDeal = {
               enabled: promotion.isActive === true,
-              userLimit: Number(promotion.userLimit ?? 0),
+              userLimit: Math.min(
+                Number(promotion.userLimit ?? 0),
+                FREE_PROMO_USER_LIMIT,
+              ),
             };
           }
         }
@@ -3034,6 +3041,24 @@ export default factories.createCoreController(
 
         const body = (ctx.request.body as any) ?? {};
         const data = body.data ?? body;
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+          return ctx.badRequest("Update data is required");
+        }
+        if (data.razorpayRouteAccountId !== undefined && !isAdmin) {
+          return ctx.forbidden(
+            "Only Admin or SuperAdmin can configure the Razorpay Route account.",
+          );
+        }
+        if (data.razorpayRouteAccountId !== undefined) {
+          if (
+            typeof data.razorpayRouteAccountId !== "string" ||
+            !/^acc_[A-Za-z0-9]+$/.test(data.razorpayRouteAccountId.trim())
+          ) {
+            return ctx.badRequest("A valid Razorpay linked account ID is required.");
+          }
+          data.razorpayRouteAccountId =
+            data.razorpayRouteAccountId.trim();
+        }
 
         if (!id) {
           return ctx.badRequest("Club owner ID is required");

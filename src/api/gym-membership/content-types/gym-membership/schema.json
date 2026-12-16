@@ -47,6 +47,32 @@
     "customerPriceSnapshot": {
       "type": "decimal"
     },
+    "commissionModeSnapshot": {
+      "type": "enumeration",
+      "enum": [
+        "default",
+        "custom",
+        "promotion"
+      ]
+    },
+    "commissionRateSnapshot": {
+      "type": "decimal"
+    },
+    "commissionAmountSnapshot": {
+      "type": "decimal"
+    },
+    "gymPayoutSnapshot": {
+      "type": "decimal"
+    },
+    "promotionApplied": {
+      "type": "boolean",
+      "default": false
+    },
+    "gym_promotion": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::gym-promotion.gym-promotion"
+    },
     "currency": {
       "type": "string",
       "default": "INR"
@@ -88,6 +114,26 @@
     "providerOrderId": {
       "type": "string",
       "unique": true
+    },
+    "paymentReference": {
+      "type": "string",
+      "unique": true,
+      "private": true
+    },
+    "providerTransferId": {
+      "type": "string"
+    },
+    "transferStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "processed",
+        "failed"
+      ]
+    },
+    "transferError": {
+      "type": "text",
+      "private": true
     },
     "paymentIdempotencyKey": {
       "type": "string",

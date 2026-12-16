@@ -8,5 +8,13 @@ export default {
         auth: {}
       },
     },
+    {
+      method: "POST",
+      path: "/membership-checkout/mock-buy",
+      handler: "buy-membership.mockBuy",
+      config: {
+        auth: {},
+      },
+    },
   ],
 };

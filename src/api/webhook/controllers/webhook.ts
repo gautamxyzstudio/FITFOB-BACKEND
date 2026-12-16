@@ -70,6 +70,68 @@ export default {
       const payload = JSON.parse(rawBody.toString("utf8"));
       const event = payload.event;
 
+      if (event === "transfer.processed" || event === "transfer.failed") {
+        const transfer = payload.payload?.transfer?.entity;
+        const paymentReference = transfer?.notes?.paymentReference;
+
+        if (!transfer?.id) {
+          ctx.status = 400;
+          ctx.body = {
+            received: false,
+            message: "Transfer event is missing its ID.",
+          };
+          return;
+        }
+
+        if (!paymentReference) {
+          ctx.status = 200;
+          ctx.body = {
+            received: true,
+            message: "Unrelated transfer event ignored.",
+          };
+          return;
+        }
+
+        const membership = await strapi.db
+          .query("api::gym-membership.gym-membership")
+          .findOne({
+            where: { paymentReference },
+            select: ["id", "documentId"],
+          });
+
+        if (!membership?.documentId) {
+          throw new Error(
+            `Membership for Route transfer reference ${paymentReference} was not found.`
+          );
+        }
+
+        await (strapi.documents(
+          "api::gym-membership.gym-membership" as any
+        ) as any).update({
+          documentId: membership.documentId,
+          data: {
+            providerTransferId: transfer.id,
+            transferStatus:
+              event === "transfer.processed" ? "processed" : "failed",
+            transferError:
+              event === "transfer.failed"
+                ? transfer.error?.description ||
+                  transfer.error?.reason ||
+                  "Razorpay Route transfer failed."
+                : null,
+          },
+        });
+
+        ctx.status = 200;
+        ctx.body = {
+          received: true,
+          transferId: transfer.id,
+          transferStatus:
+            event === "transfer.processed" ? "processed" : "failed",
+        };
+        return;
+      }
+
       // A failed attempt does not mean the Razorpay order is terminal.
       if (event === "payment.failed") {
         ctx.status = 200;
