@@ -146,6 +146,12 @@
       "target": "api::commission-transaction.commission-transaction",
       "mappedBy": "gym_membership"
     },
+    "membership_invoices": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::membership-invoice.membership-invoice",
+      "mappedBy": "gym_membership"
+    },
     "client_checkins": {
       "type": "relation",
       "relation": "oneToMany",

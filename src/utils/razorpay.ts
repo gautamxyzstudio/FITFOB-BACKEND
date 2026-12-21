@@ -5,6 +5,7 @@ import {
   DEFAULT_COMMISSION_RATE_PERCENT,
   FREE_PROMO_USER_LIMIT,
 } from "./membership-pricing";
+import { ensureMembershipInvoices } from "./membership-invoices";
 
 const GYM_MEMBERSHIP_UID =
   "api::gym-membership.gym-membership";
@@ -489,6 +490,12 @@ export async function finalizeGymMembershipPayment(
       current.paymentStatus === "paid" &&
       current.membershipStatus === "active"
     ) {
+      await ensureMembershipInvoices(
+        current,
+        current.membershipId || `MEM-${current.documentId}`,
+        current.paidAt ? new Date(current.paidAt) : new Date(Number(payment.created_at) * 1000),
+        Number(current.customerPriceSnapshot)
+      );
       return {
         alreadyProcessed: true,
         membershipDocumentId: current.documentId,
@@ -631,10 +638,49 @@ export async function finalizeGymMembershipPayment(
           currency: current.currency || "INR",
           promotionApplied,
           transactionStatus: "pending",
+          paymentStatus: "paid",
+          capturedAt: paidAt.toISOString(),
+          providerOrderId: current.providerOrderId,
+          providerPaymentId: razorpayPaymentId,
+          payoutStatus:
+            current.transferStatus === "processed"
+              ? "transferred"
+              : current.transferStatus === "failed"
+                ? "failed"
+                : "pending",
+          ...(current.providerTransferId
+            ? { providerTransferId: current.providerTransferId }
+            : {}),
           notes,
         },
       });
+    } else if (existingCommission) {
+      await (strapi.documents(COMMISSION_UID) as any).update({
+        documentId: existingCommission.documentId,
+        data: {
+          paymentStatus: "paid",
+          capturedAt: paidAt.toISOString(),
+          providerOrderId: current.providerOrderId,
+          providerPaymentId: razorpayPaymentId,
+          payoutStatus:
+            current.transferStatus === "processed"
+              ? "transferred"
+              : current.transferStatus === "failed"
+                ? "failed"
+                : existingCommission.payoutStatus || "pending",
+          ...(current.providerTransferId
+            ? { providerTransferId: current.providerTransferId }
+            : {}),
+        },
+      });
     }
+
+    await ensureMembershipInvoices(
+      current,
+      membershipId,
+      paidAt,
+      customerPrice
+    );
 
     // Log client activity for successful membership purchase
     try {

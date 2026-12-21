@@ -65,6 +65,51 @@
         "failed"
       ]
     },
+    "paymentStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "paid",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "capturedAt": {
+      "type": "datetime"
+    },
+    "providerOrderId": {
+      "type": "string"
+    },
+    "providerPaymentId": {
+      "type": "string"
+    },
+    "providerTransferId": {
+      "type": "string"
+    },
+    "transferredAt": {
+      "type": "datetime"
+    },
+    "payoutError": {
+      "type": "text",
+      "private": true
+    },
+    "payoutStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "transferred",
+        "failed",
+        "partially_settled",
+        "settled"
+      ],
+      "default": "pending"
+    },
+    "payout_settlements": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::payout-settlement.payout-settlement",
+      "mappedBy": "commission_transaction"
+    },
     "notes": {
       "type": "text"
     }

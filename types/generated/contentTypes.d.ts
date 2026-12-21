@@ -1054,6 +1054,7 @@ export interface ApiCommissionTransactionCommissionTransaction
     draftAndPublish: false;
   };
   attributes: {
+    capturedAt: Schema.Attribute.DateTime;
     commissionAmount: Schema.Attribute.Decimal;
     commissionMode: Schema.Attribute.Enumeration<
       ['default', 'custom', 'promotion']
@@ -1084,12 +1085,27 @@ export interface ApiCommissionTransactionCommissionTransaction
     > &
       Schema.Attribute.Private;
     notes: Schema.Attribute.Text;
+    paymentStatus: Schema.Attribute.Enumeration<['pending', 'paid', 'failed']> &
+      Schema.Attribute.DefaultTo<'pending'>;
+    payout_settlements: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::payout-settlement.payout-settlement'
+    >;
+    payoutError: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutStatus: Schema.Attribute.Enumeration<
+      ['pending', 'transferred', 'failed', 'partially_settled', 'settled']
+    > &
+      Schema.Attribute.DefaultTo<'pending'>;
     promotionApplied: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    providerOrderId: Schema.Attribute.String;
+    providerPaymentId: Schema.Attribute.String;
+    providerTransferId: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     transactionStatus: Schema.Attribute.Enumeration<
       ['pending', 'paid', 'failed']
     >;
+    transferredAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1406,6 +1422,10 @@ export interface ApiGymMembershipGymMembership
       'api::gym-membership.gym-membership'
     > &
       Schema.Attribute.Private;
+    membership_invoices: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::membership-invoice.membership-invoice'
+    >;
     membership_plan_price: Schema.Attribute.Relation<
       'manyToOne',
       'api::membership-plan-price.membership-plan-price'
@@ -1684,6 +1704,54 @@ export interface ApiLocalSubscriptionLocalSubscription
       ['active', 'pending', 'expired', 'cancelled', 'rejected']
     > &
       Schema.Attribute.DefaultTo<'active'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMembershipInvoiceMembershipInvoice
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'membership_invoices';
+  info: {
+    displayName: 'Membership invoice and receipt';
+    pluralName: 'membership-invoices';
+    singularName: 'membership-invoice';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
+    documentNumber: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    documentType: Schema.Attribute.Enumeration<
+      ['gym_invoice', 'fitfob_receipt']
+    > &
+      Schema.Attribute.Required;
+    gym_membership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::gym-membership.gym-membership'
+    >;
+    issuedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    issuerAddress: Schema.Attribute.Text;
+    issuerName: Schema.Attribute.String & Schema.Attribute.Required;
+    issuerTaxId: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::membership-invoice.membership-invoice'
+    > &
+      Schema.Attribute.Private;
+    membershipIdSnapshot: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    recipientEmail: Schema.Attribute.Email;
+    recipientName: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2005,6 +2073,47 @@ export interface ApiOutdoorSubscriptionOutdoorSubscription
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     usedVisits: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+  };
+}
+
+export interface ApiPayoutSettlementPayoutSettlement
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'payout_settlements';
+  info: {
+    displayName: 'Payout settlement allocation';
+    pluralName: 'payout-settlements';
+    singularName: 'payout-settlement';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    commission_transaction: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::commission-transaction.commission-transaction'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::payout-settlement.payout-settlement'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    recordedByUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    settledAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    settlementReference: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -2808,6 +2917,7 @@ declare module '@strapi/strapi' {
       'api::holdiday.holdiday': ApiHoldidayHoldiday;
       'api::local-membership-plan.local-membership-plan': ApiLocalMembershipPlanLocalMembershipPlan;
       'api::local-subscription.local-subscription': ApiLocalSubscriptionLocalSubscription;
+      'api::membership-invoice.membership-invoice': ApiMembershipInvoiceMembershipInvoice;
       'api::membership-payment.membership-payment': ApiMembershipPaymentMembershipPayment;
       'api::membership-plan-price.membership-plan-price': ApiMembershipPlanPriceMembershipPlanPrice;
       'api::membership-tier.membership-tier': ApiMembershipTierMembershipTier;
@@ -2815,6 +2925,7 @@ declare module '@strapi/strapi' {
       'api::otp-request.otp-request': ApiOtpRequestOtpRequest;
       'api::outdoor-membership-plan.outdoor-membership-plan': ApiOutdoorMembershipPlanOutdoorMembershipPlan;
       'api::outdoor-subscription.outdoor-subscription': ApiOutdoorSubscriptionOutdoorSubscription;
+      'api::payout-settlement.payout-settlement': ApiPayoutSettlementPayoutSettlement;
       'api::pending-client-detail.pending-client-detail': ApiPendingClientDetailPendingClientDetail;
       'api::pending-club-owner.pending-club-owner': ApiPendingClubOwnerPendingClubOwner;
       'api::pending-signup.pending-signup': ApiPendingSignupPendingSignup;

@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/membership-checkout/buy"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"data\": {\r
+
+    \    \"gym_contract_plan_rate\": \"uj4wraf1t7lard7utfw28wvl\",\r
+
+    \    \"idempotencyKey\": \"postman-payout-test-001\"\r
+
+    \  }\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{clientToken}}"
+order: 4000

@@ -10,5 +10,5 @@ queryParams:
 auth:
   type: bearer
   credentials:
-    token: "{{json_web_token_0a79}}"
-order: 4000
+    token: "{{clientToken}}"
+order: 1912

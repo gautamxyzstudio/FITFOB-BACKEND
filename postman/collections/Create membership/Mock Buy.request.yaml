@@ -9,7 +9,7 @@ body:
 
     \    \"gym_contract_plan_rate\": \"q9s8ht5cayyhuidh8hy165f0\",\r
 
-    \    \"idempotencyKey\": \"promo-test-client-t-001\"\r
+    \    \"idempotencyKey\": \"promo-test-client-dd-001\"\r
 
     \  }\r
 
@@ -18,4 +18,4 @@ auth:
   type: bearer
   credentials:
     token: "{{json_web_token_0kpw}}"
-order: 5703
+order: 6000

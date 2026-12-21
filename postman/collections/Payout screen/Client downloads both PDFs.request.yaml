@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/client/payout/invoices/{{invoiceId}}/download"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{clientToken}}"
+order: 6000

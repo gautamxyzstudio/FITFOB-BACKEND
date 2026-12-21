@@ -122,6 +122,67 @@ export default {
           },
         });
 
+        const commission = await strapi.documents(
+          "api::commission-transaction.commission-transaction" as any
+        ).findMany({
+          filters: {
+            gym_membership: { documentId: membership.documentId },
+          },
+          populate: {
+            gym_membership: true,
+            payout_settlements: true,
+          },
+          limit: 1,
+        });
+        if (commission?.[0]) {
+          const transferCreatedAt = Number(transfer.created_at);
+          const transaction = commission[0] as any;
+          const netAmount = Number(
+            transaction.gymPayout ??
+              transaction.gym_membership?.gymPayoutSnapshot ??
+              0
+          );
+          const settledAmount = (
+            transaction.payout_settlements || []
+          ).reduce(
+            (total: number, settlement: any) =>
+              total + Number(settlement.amount || 0),
+            0
+          );
+          const payoutStatus =
+            settledAmount >= netAmount && netAmount > 0
+              ? "settled"
+              : settledAmount > 0
+                ? "partially_settled"
+                : event === "transfer.processed"
+                  ? "transferred"
+                  : "failed";
+          await strapi.documents(
+            "api::commission-transaction.commission-transaction" as any
+          ).update({
+            documentId: transaction.documentId,
+            data: {
+              providerTransferId: transfer.id,
+              payoutStatus,
+              payoutError:
+                event === "transfer.failed"
+                  ? transfer.error?.description ||
+                    transfer.error?.reason ||
+                    "Razorpay Route transfer failed."
+                  : null,
+              ...(event === "transfer.processed" &&
+              Number.isFinite(transferCreatedAt) &&
+              transferCreatedAt > 0
+                ? {
+                    transferredAt: new Date(
+                      transferCreatedAt * 1000
+                    ).toISOString(),
+                  }
+                : {}),
+            },
+          });
+        }
+
         ctx.status = 200;
         ctx.body = {
           received: true,

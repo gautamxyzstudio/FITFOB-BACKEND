@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/admin/payouts/transactions?search={{membershipId}}&paymentStatus=paid&page=1&pageSize=20"
+method: GET
+queryParams:
+  search: "{{membershipId}}"
+  paymentStatus: paid
+  page: "1"
+  pageSize: "20"
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+order: 9000

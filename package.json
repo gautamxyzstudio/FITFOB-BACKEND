@@ -11,6 +11,7 @@
     "develop": "strapi develop",
     "start": "strapi start",
     "test:membership-checkout": "node --test src/utils/razorpay.mock-checkout.test.cjs",
+    "test:payout-documents": "node --test src/utils/payout-document.test.cjs src/utils/membership-invoices.test.cjs",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"
@@ -35,6 +36,7 @@
     "jsonwebtoken": "^9.0.3",
     "jwks-rsa": "^3.2.2",
     "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.21.0",
     "pg": "^8.18.0",
     "postcss": "^8.5.6",
     "qrcode": "^1.5.4",
@@ -54,6 +56,7 @@
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "typescript": "^5"

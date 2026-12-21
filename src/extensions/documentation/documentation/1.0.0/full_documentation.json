@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-16T04:48:36.414Z"
+    "x-generation-date": "2026-12-21T05:18:28.728Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -22918,6 +22918,58 @@
                   "failed"
                 ]
               },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "paid",
+                  "failed"
+                ]
+              },
+              "capturedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "providerOrderId": {
+                "type": "string"
+              },
+              "providerPaymentId": {
+                "type": "string"
+              },
+              "providerTransferId": {
+                "type": "string"
+              },
+              "transferredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutError": {
+                "type": "string"
+              },
+              "payoutStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "transferred",
+                  "failed",
+                  "partially_settled",
+                  "settled"
+                ]
+              },
+              "payout_settlements": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "example": "string or id"
+                }
+              },
               "notes": {
                 "type": "string"
               }
@@ -23022,6 +23074,65 @@
               "paid",
               "failed"
             ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed"
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "providerOrderId": {
+            "type": "string"
+          },
+          "providerPaymentId": {
+            "type": "string"
+          },
+          "providerTransferId": {
+            "type": "string"
+          },
+          "transferredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutError": {
+            "type": "string"
+          },
+          "payoutStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "transferred",
+              "failed",
+              "partially_settled",
+              "settled"
+            ]
+          },
+          "payout_settlements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "documentId": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "notes": {
             "type": "string"
@@ -24434,6 +24545,20 @@
                   "example": "string or id"
                 }
               },
+              "membership_invoices": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "example": "string or id"
+                }
+              },
               "client_checkins": {
                 "type": "array",
                 "items": {
@@ -24623,6 +24748,27 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CommissionTransaction"
+            }
+          },
+          "membership_invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "documentId": {
+                  "type": "string"
+                }
+              }
             }
           },
           "client_checkins": {

@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/client/payout/memberships/{{membershipId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_secret_15uu}}"
+order: 5000

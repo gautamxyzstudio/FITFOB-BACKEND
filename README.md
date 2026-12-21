@@ -46,6 +46,37 @@ Online gym membership orders use Razorpay Route order transfers. Enable Route an
 
 The first two unique clients per gym contract reserve a zero-commission slot when checkout starts; a failed payment attempt keeps the same order and reservation available for retry. Abandoned orders do not automatically release a slot while they may still be payable. Later checkouts use a default commission of one-sixth of the customer price (16.67% when displayed), rounded to paise. Gateway fees and GST are not deducted from these split amounts in this phase; Fitfob must cover payment-processing costs separately. Configure the Razorpay webhook endpoint for `payment.captured`, `transfer.processed`, and `transfer.failed`.
 
+## Membership payouts and purchase documents
+
+Successful captured membership payments create commission transaction snapshots and two client documents: a gym membership invoice and a Fitfob payment receipt for the same payment. The Fitfob receipt is confirmation only and is not an additional charge. PDF downloads are generated on demand and require the owning client to authenticate.
+
+Gym owners can use:
+
+- `GET /api/club-owner/payouts/summary?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- `GET /api/club-owner/payouts/transactions?page=1&pageSize=20`
+- `GET /api/club-owner/payouts/transactions/:transactionId`
+
+Admins can use the corresponding `/api/admin/payouts/...` summary, transactions, and transaction-detail endpoints. The admin transaction list includes paid and still-pending membership checkouts and accepts `from`, `to`, `page`, `pageSize`, `search`, `gymId`, `clientId`, `paymentStatus`, and `payoutStatus` filters. Summary dates are based on the client payment capture date.
+
+`transfer.processed` means the transfer was processed by Razorpay; it does not mean the bank settlement is confirmed. Admins record confirmed bank settlements using `POST /api/admin/payouts/settlements` with `transactionId`, `settlementReference`, `idempotencyKey`, `amount`, and optional `settledAt`/`notes`. The endpoint rejects allocations above the remaining gym payout. Settlements are immutable allocations; refund handling is not included yet.
+
+Example admin request:
+
+```json
+{
+  "data": {
+    "transactionId": "<commission-transaction-document-id>",
+    "settlementReference": "<bank-settlement-reference>",
+    "idempotencyKey": "<unique-request-key>",
+    "amount": 1000.00,
+    "settledAt": "2026-12-17T10:00:00.000Z",
+    "notes": "Confirmed against bank statement"
+  }
+}
+```
+
+The gym PDF currently snapshots available gym name, address, and GSTIN details, but does not calculate or display a tax breakdown. Confirm statutory invoice requirements and configure the correct issuer/tax details before using it as a production tax invoice.
+
 ## 📚 Learn more
 
 - [Resource center](https://strapi.io/resource-center) - Strapi resource center.

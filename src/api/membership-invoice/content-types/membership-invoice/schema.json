@@ -1,0 +1,66 @@
+{
+  "kind": "collectionType",
+  "collectionName": "membership_invoices",
+  "info": {
+    "singularName": "membership-invoice",
+    "pluralName": "membership-invoices",
+    "displayName": "Membership invoice and receipt"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "documentType": {
+      "type": "enumeration",
+      "enum": [
+        "gym_invoice",
+        "fitfob_receipt"
+      ],
+      "required": true
+    },
+    "documentNumber": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "issuedAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "membershipIdSnapshot": {
+      "type": "string",
+      "required": true
+    },
+    "amount": {
+      "type": "decimal",
+      "required": true
+    },
+    "currency": {
+      "type": "string",
+      "default": "INR"
+    },
+    "issuerName": {
+      "type": "string",
+      "required": true
+    },
+    "issuerAddress": {
+      "type": "text"
+    },
+    "issuerTaxId": {
+      "type": "string"
+    },
+    "recipientName": {
+      "type": "string"
+    },
+    "recipientEmail": {
+      "type": "email"
+    },
+    "gym_membership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::gym-membership.gym-membership",
+      "inversedBy": "membership_invoices"
+    }
+  }
+}
