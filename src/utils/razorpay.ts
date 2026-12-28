@@ -30,6 +30,7 @@ type CreateMembershipOrderParams = {
   commissionMode: "default" | "custom";
   customCommission?: number;
   routeAccountId: string;
+  payoutVerificationStatus?: string;
   currency: string;
   mock?: boolean;
 };
@@ -74,6 +75,7 @@ export async function createMembershipOrder(
     commissionMode,
     customCommission,
     routeAccountId,
+    payoutVerificationStatus = "incomplete",
     currency,
     mock = false,
   } = params;
@@ -332,6 +334,11 @@ export async function createMembershipOrder(
     ) {
       throw new Error(
         "The configured Razorpay Route linked-account ID is invalid; expected an acc_ ID."
+      );
+    }
+    if (!mock && payoutVerificationStatus !== "payout_ready") {
+      throw new Error(
+        "This gym's payout account is not payout ready for Razorpay Route transfers."
       );
     }
 

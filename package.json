@@ -12,6 +12,7 @@
     "start": "strapi start",
     "test:membership-checkout": "node --test src/utils/razorpay.mock-checkout.test.cjs",
     "test:payout-documents": "node --test src/utils/payout-document.test.cjs src/utils/membership-invoices.test.cjs",
+    "test:route-onboarding": "node --test src/utils/razorpay-route-onboarding.test.cjs",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"

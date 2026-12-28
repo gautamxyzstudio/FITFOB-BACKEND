@@ -1,6 +1,15 @@
 import PDFDocument from "pdfkit";
 import { Context } from "koa";
 import { ensureMembershipInvoices } from "../../../utils/membership-invoices";
+import {
+  CLUB_OWNER_UID,
+  PAYOUT_VERIFICATION_STATUSES,
+  RouteOnboardingError,
+  formatAdminOnboardingQueueItem,
+  formatOnboardingProfile,
+  startOrResumeRouteOnboarding,
+  syncRouteOnboardingStatus,
+} from "../../../utils/razorpay-route-onboarding";
 
 const MEMBERSHIP_UID = "api::gym-membership.gym-membership";
 const COMMISSION_UID = "api::commission-transaction.commission-transaction";
@@ -153,6 +162,7 @@ function formatTransaction(transaction: any) {
     gym: {
       id: owner?.documentId || null,
       name: owner?.clubName || owner?.ownerName || null,
+      verificationStatus: owner?.payoutVerificationStatus || "incomplete",
     },
     capturedAt: transaction.capturedAt || membership.paidAt || null,
     payment: {
@@ -210,7 +220,7 @@ async function getTransactions(ctx: Context, user: any, role: Role) {
     };
   }
   const queryParams = ctx.query as Record<string, unknown>;
-  if (role === "admin" && typeof queryParams.search === "string" && queryParams.search.trim()) {
+  if (typeof queryParams.search === "string" && queryParams.search.trim()) {
     const search = queryParams.search.trim();
     if (search.length > 120) {
       throw new PayoutInputError("search must be 120 characters or fewer.");
@@ -221,7 +231,9 @@ async function getTransactions(ctx: Context, user: any, role: Role) {
       { providerPaymentId: { $containsi: search } },
       { gym_membership: { client_detail: { email: { $containsi: search } } } },
       { gym_membership: { client_detail: { name: { $containsi: search } } } },
-      { gym_membership: { gym_contract: { club_owner: { clubName: { $containsi: search } } } } },
+      ...(role === "admin"
+        ? [{ gym_membership: { gym_contract: { club_owner: { clubName: { $containsi: search } } } } }]
+        : []),
     ];
   }
   if (role === "admin" && typeof queryParams.gymId === "string") {
@@ -234,7 +246,7 @@ async function getTransactions(ctx: Context, user: any, role: Role) {
       documentId: queryParams.clientId,
     };
   }
-  if (role === "admin" && typeof queryParams.payoutStatus === "string") {
+  if (typeof queryParams.payoutStatus === "string") {
     const validStatuses = [
       "pending",
       "transferred",
@@ -387,7 +399,308 @@ async function findMembership(identifier: string) {
   return matches[0] || null;
 }
 
+async function findClubOwnerByIdentifier(identifier: string) {
+  const cleaned = String(identifier || "").trim();
+  if (!cleaned) return null;
+  return strapi.db.query(CLUB_OWNER_UID).findOne({
+    where: {
+      $or: [{ documentId: cleaned }, { clubId: cleaned }],
+    },
+  });
+}
+
+function requestIp(ctx: Context): string {
+  const forwarded = ctx.request.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    return forwarded.split(",")[0].trim();
+  }
+  return ctx.request.ip || "127.0.0.1";
+}
+
 export default {
+  async ownerOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["clubowner"]);
+      if (!user) return;
+      const profile = await linkedProfile(user.id, "club_owner");
+      if (!profile) return ctx.notFound("Gym owner profile was not found.");
+      const owner = await strapi.db.query(CLUB_OWNER_UID).findOne({
+        where: { id: profile.id },
+      });
+      if (!owner) return ctx.notFound("Gym owner profile was not found.");
+      return ctx.send({ data: formatOnboardingProfile(owner) });
+    } catch (error: any) {
+      strapi.log.error("Owner onboarding status lookup failed:", error);
+      return ctx.internalServerError(error.message || "Unable to fetch payout onboarding status.");
+    }
+  },
+
+  async startOrResumeOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["clubowner"]);
+      if (!user) return;
+      const profile = await linkedProfile(user.id, "club_owner");
+      if (!profile) return ctx.notFound("Gym owner profile was not found.");
+      const owner = await strapi.db.query(CLUB_OWNER_UID).findOne({
+        where: { id: profile.id },
+      });
+      if (!owner) return ctx.notFound("Gym owner profile was not found.");
+      const body = (ctx.request.body as any)?.data ?? ctx.request.body ?? {};
+      const updated = await startOrResumeRouteOnboarding(owner, body, {
+        ip: requestIp(ctx),
+      });
+      return ctx.send({ data: formatOnboardingProfile(updated) });
+    } catch (error: any) {
+      strapi.log.error("Owner onboarding start/resume failed:", error);
+      if (error instanceof RouteOnboardingError) {
+        ctx.status = error.statusCode;
+        ctx.body = { success: false, message: error.message };
+        return;
+      }
+      return ctx.internalServerError(error.message || "Unable to save payout onboarding details.");
+    }
+  },
+
+  async updateAndResubmitOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["clubowner"]);
+      if (!user) return;
+      const profile = await linkedProfile(user.id, "club_owner");
+      if (!profile) return ctx.notFound("Gym owner profile was not found.");
+      const owner = await strapi.db.query(CLUB_OWNER_UID).findOne({
+        where: { id: profile.id },
+      });
+      if (!owner) return ctx.notFound("Gym owner profile was not found.");
+      const body = (ctx.request.body as any)?.data ?? ctx.request.body ?? {};
+      const updated = await startOrResumeRouteOnboarding(owner, body, {
+        ip: requestIp(ctx),
+      });
+      return ctx.send({ data: formatOnboardingProfile(updated) });
+    } catch (error: any) {
+      strapi.log.error("Owner onboarding update/resubmit failed:", error);
+      if (error instanceof RouteOnboardingError) {
+        ctx.status = error.statusCode;
+        ctx.body = { success: false, message: error.message };
+        return;
+      }
+      return ctx.internalServerError(error.message || "Unable to update payout onboarding details.");
+    }
+  },
+
+  async syncOwnerOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["clubowner"]);
+      if (!user) return;
+      const profile = await linkedProfile(user.id, "club_owner");
+      if (!profile) return ctx.notFound("Gym owner profile was not found.");
+      const owner = await strapi.db.query(CLUB_OWNER_UID).findOne({
+        where: { id: profile.id },
+      });
+      if (!owner) return ctx.notFound("Gym owner profile was not found.");
+      const updated = await syncRouteOnboardingStatus(owner);
+      return ctx.send({ data: formatOnboardingProfile(updated) });
+    } catch (error: any) {
+      strapi.log.error("Owner onboarding sync failed:", error);
+      if (error instanceof RouteOnboardingError) {
+        ctx.status = error.statusCode;
+        ctx.body = { success: false, message: error.message };
+        return;
+      }
+      return ctx.internalServerError(error.message || "Unable to sync payout onboarding status.");
+    }
+  },
+
+  async adminOnboardingQueue(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["admin"]);
+      if (!user) return;
+      const { page, pageSize } = pagination(ctx);
+      const queryParams = ctx.query as Record<string, unknown>;
+      const where: Record<string, any> = {};
+
+      if (typeof queryParams.status === "string" && queryParams.status.trim()) {
+        const status = queryParams.status.trim();
+        if (!PAYOUT_VERIFICATION_STATUSES.includes(status as any)) {
+          throw new PayoutInputError("Invalid verification status filter.");
+        }
+        if (status === "incomplete") {
+          where.$or = [
+            { payoutVerificationStatus: "incomplete" },
+            { payoutVerificationStatus: { $null: true } },
+          ];
+        } else {
+          where.payoutVerificationStatus = status;
+        }
+      }
+
+      if (typeof queryParams.search === "string" && queryParams.search.trim()) {
+        const search = queryParams.search.trim();
+        if (search.length > 120) {
+          throw new PayoutInputError("search must be 120 characters or fewer.");
+        }
+        const searchClause = {
+          $or: [
+            { clubName: { $containsi: search } },
+            { ownerName: { $containsi: search } },
+            { email: { $containsi: search } },
+            { clubId: { $containsi: search } },
+            { razorpayRouteAccountId: { $containsi: search } },
+          ],
+        };
+        if (where.$or) {
+          where.$and = [{ $or: where.$or }, searchClause];
+          delete where.$or;
+        } else {
+          Object.assign(where, searchClause);
+        }
+      }
+
+      const query = strapi.db.query(CLUB_OWNER_UID);
+      const [owners, total, incompleteCount, nullCount, underReviewCount, needsChangesCount, failedCount, payoutReadyCount] =
+        await Promise.all([
+          query.findMany({
+            where,
+            orderBy: { updatedAt: "desc", id: "desc" },
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          }),
+          query.count({ where }),
+          query.count({ where: { payoutVerificationStatus: "incomplete" } }),
+          query.count({ where: { payoutVerificationStatus: { $null: true } } }),
+          query.count({ where: { payoutVerificationStatus: "under_review" } }),
+          query.count({ where: { payoutVerificationStatus: "needs_changes" } }),
+          query.count({ where: { payoutVerificationStatus: "failed" } }),
+          query.count({ where: { payoutVerificationStatus: "payout_ready" } }),
+        ]);
+
+      const incomplete = incompleteCount + nullCount;
+      return ctx.send({
+        results: owners.map(formatAdminOnboardingQueueItem),
+        counts: {
+          incomplete,
+          under_review: underReviewCount,
+          needs_changes: needsChangesCount,
+          failed: failedCount,
+          payout_ready: payoutReadyCount,
+          total: incomplete + underReviewCount + needsChangesCount + failedCount + payoutReadyCount,
+        },
+        pagination: {
+          page,
+          pageSize,
+          total,
+          pageCount: Math.ceil(total / pageSize),
+        },
+      });
+    } catch (error: any) {
+      strapi.log.error("Admin onboarding queue lookup failed:", error);
+      if (error instanceof PayoutInputError) return ctx.badRequest(error.message);
+      return ctx.internalServerError("Unable to fetch payout onboarding queue.");
+    }
+  },
+
+  async adminOnboardingProfile(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["admin"]);
+      if (!user) return;
+      const owner = await findClubOwnerByIdentifier(String(ctx.params.gymId));
+      if (!owner) return ctx.notFound("Gym was not found.");
+      return ctx.send({ data: formatOnboardingProfile(owner, true) });
+    } catch (error: any) {
+      strapi.log.error("Admin onboarding profile lookup failed:", error);
+      return ctx.internalServerError("Unable to fetch gym payout profile.");
+    }
+  },
+
+  async adminSyncOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["admin"]);
+      if (!user) return;
+      const owner = await findClubOwnerByIdentifier(String(ctx.params.gymId));
+      if (!owner) return ctx.notFound("Gym was not found.");
+      const updated = await syncRouteOnboardingStatus(owner);
+      return ctx.send({ data: formatOnboardingProfile(updated, true) });
+    } catch (error: any) {
+      strapi.log.error("Admin onboarding sync failed:", error);
+      if (error instanceof RouteOnboardingError) {
+        ctx.status = error.statusCode;
+        ctx.body = { success: false, message: error.message };
+        return;
+      }
+      return ctx.internalServerError("Unable to sync gym payout status.");
+    }
+  },
+
+  async adminReviewOnboarding(ctx: Context) {
+    try {
+      const user = await requireRole(ctx, ["admin"]);
+      if (!user) return;
+      const owner = await findClubOwnerByIdentifier(String(ctx.params.gymId));
+      if (!owner) return ctx.notFound("Gym was not found.");
+
+      const body = (ctx.request.body as any)?.data ?? ctx.request.body ?? {};
+      const { action, requiredAction, adminNotes, failureReason } = body;
+      const updateData: Record<string, any> = {};
+
+      if (typeof adminNotes === "string") {
+        updateData.payoutAdminNotes = adminNotes.trim() || null;
+      }
+
+      if (action !== undefined) {
+        if (action === "request_changes") {
+          const reason = typeof requiredAction === "string" ? requiredAction.trim() : "";
+          if (!reason) {
+            return ctx.badRequest("requiredAction is required when requesting changes.");
+          }
+          updateData.payoutVerificationStatus = "needs_changes";
+          updateData.payoutRequiredAction = reason;
+          updateData.payoutFailureReason = null;
+        } else if (action === "mark_failed") {
+          const reason = typeof failureReason === "string" ? failureReason.trim() : "";
+          if (!reason) {
+            return ctx.badRequest("failureReason is required when marking verification as failed.");
+          }
+          updateData.payoutVerificationStatus = "failed";
+          updateData.payoutFailureReason = reason;
+          updateData.payoutRequiredAction =
+            typeof requiredAction === "string" && requiredAction.trim()
+              ? requiredAction.trim()
+              : "Review the failure reason, update details, and resubmit.";
+        } else if (action === "sync") {
+          const synced = await syncRouteOnboardingStatus(owner);
+          if (Object.keys(updateData).length > 0) {
+            const withNotes = await (strapi.documents(CLUB_OWNER_UID as any) as any).update({
+              documentId: synced.documentId,
+              data: updateData,
+            });
+            return ctx.send({ data: formatOnboardingProfile(withNotes, true) });
+          }
+          return ctx.send({ data: formatOnboardingProfile(synced, true) });
+        } else {
+          return ctx.badRequest("action must be one of: request_changes, mark_failed, sync.");
+        }
+      }
+
+      if (Object.keys(updateData).length === 0) {
+        return ctx.badRequest("No review updates provided.");
+      }
+
+      const updated = await (strapi.documents(CLUB_OWNER_UID as any) as any).update({
+        documentId: owner.documentId,
+        data: updateData,
+      });
+
+      return ctx.send({ data: formatOnboardingProfile(updated, true) });
+    } catch (error: any) {
+      strapi.log.error("Admin onboarding review failed:", error);
+      if (error instanceof RouteOnboardingError) {
+        ctx.status = error.statusCode;
+        ctx.body = { success: false, message: error.message };
+        return;
+      }
+      return ctx.internalServerError("Unable to update gym payout review.");
+    }
+  },
+
   async clientPurchase(ctx: Context) {
     try {
       const user = await requireRole(ctx, ["client"]);

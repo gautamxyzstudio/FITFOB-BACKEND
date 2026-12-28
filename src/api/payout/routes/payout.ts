@@ -14,6 +14,30 @@ export default {
     },
     {
       method: "GET",
+      path: "/club-owner/payouts/onboarding",
+      handler: "payout.ownerOnboarding",
+      config: { auth: {} },
+    },
+    {
+      method: "POST",
+      path: "/club-owner/payouts/onboarding",
+      handler: "payout.startOrResumeOnboarding",
+      config: { auth: {} },
+    },
+    {
+      method: "PUT",
+      path: "/club-owner/payouts/onboarding",
+      handler: "payout.updateAndResubmitOnboarding",
+      config: { auth: {} },
+    },
+    {
+      method: "POST",
+      path: "/club-owner/payouts/onboarding/sync",
+      handler: "payout.syncOwnerOnboarding",
+      config: { auth: {} },
+    },
+    {
+      method: "GET",
       path: "/club-owner/payouts/summary",
       handler: "payout.ownerSummary",
       config: { auth: {} },
@@ -28,6 +52,30 @@ export default {
       method: "GET",
       path: "/club-owner/payouts/transactions/:transactionId",
       handler: "payout.ownerTransaction",
+      config: { auth: {} },
+    },
+    {
+      method: "GET",
+      path: "/admin/payouts/onboarding",
+      handler: "payout.adminOnboardingQueue",
+      config: { auth: {} },
+    },
+    {
+      method: "GET",
+      path: "/admin/payouts/onboarding/:gymId",
+      handler: "payout.adminOnboardingProfile",
+      config: { auth: {} },
+    },
+    {
+      method: "POST",
+      path: "/admin/payouts/onboarding/:gymId/sync",
+      handler: "payout.adminSyncOnboarding",
+      config: { auth: {} },
+    },
+    {
+      method: "PUT",
+      path: "/admin/payouts/onboarding/:gymId/review",
+      handler: "payout.adminReviewOnboarding",
       config: { auth: {} },
     },
     {

@@ -244,7 +244,7 @@ async function checkout(ctx: any, mock: boolean) {
       const linkedAccount = await strapi.db
         .connection("club_owners")
         .where({ id: contract.club_owner.id })
-        .select("razorpay_route_account_id")
+        .select("razorpay_route_account_id", "payout_verification_status")
         .first();
 
       const result = await createMembershipOrder({
@@ -259,6 +259,9 @@ async function checkout(ctx: any, mock: boolean) {
         customCommission,
         routeAccountId: String(
           linkedAccount?.razorpay_route_account_id || ""
+        ).trim(),
+        payoutVerificationStatus: String(
+          linkedAccount?.payout_verification_status || "incomplete"
         ).trim(),
         currency,
         mock,
@@ -288,7 +291,10 @@ async function checkout(ctx: any, mock: boolean) {
         return;
       }
 
-      if (message.includes("Razorpay Route linked-account ID")) {
+      if (
+        message.includes("Razorpay Route linked-account ID") ||
+        message.includes("not payout ready")
+      ) {
         ctx.status = 503;
         ctx.body = { success: false, message };
         return;

@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-22T04:53:54.918Z"
+    "x-generation-date": "2026-12-28T07:18:01.544Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -21097,6 +21097,55 @@
               "razorpayRouteAccountId": {
                 "type": "string"
               },
+              "razorpayStakeholderId": {
+                "type": "string"
+              },
+              "razorpayProductId": {
+                "type": "string"
+              },
+              "payoutVerificationStatus": {
+                "type": "string",
+                "enum": [
+                  "incomplete",
+                  "under_review",
+                  "needs_changes",
+                  "failed",
+                  "payout_ready"
+                ]
+              },
+              "razorpayAccountStatus": {
+                "type": "string"
+              },
+              "razorpayProductStatus": {
+                "type": "string"
+              },
+              "payoutRequiredAction": {
+                "type": "string"
+              },
+              "payoutRequirements": {},
+              "payoutFailureReason": {
+                "type": "string"
+              },
+              "payoutAccountDetails": {},
+              "payoutAdminNotes": {
+                "type": "string"
+              },
+              "payoutOnboardingStartedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutSubmittedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutVerifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutLastSyncedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
               "weekdayScheduling": {},
               "facilities": {},
               "services": {},
@@ -21580,6 +21629,55 @@
           },
           "razorpayRouteAccountId": {
             "type": "string"
+          },
+          "razorpayStakeholderId": {
+            "type": "string"
+          },
+          "razorpayProductId": {
+            "type": "string"
+          },
+          "payoutVerificationStatus": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "under_review",
+              "needs_changes",
+              "failed",
+              "payout_ready"
+            ]
+          },
+          "razorpayAccountStatus": {
+            "type": "string"
+          },
+          "razorpayProductStatus": {
+            "type": "string"
+          },
+          "payoutRequiredAction": {
+            "type": "string"
+          },
+          "payoutRequirements": {},
+          "payoutFailureReason": {
+            "type": "string"
+          },
+          "payoutAccountDetails": {},
+          "payoutAdminNotes": {
+            "type": "string"
+          },
+          "payoutOnboardingStartedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutSubmittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutVerifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutLastSyncedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "weekdayScheduling": {},
           "facilities": {},

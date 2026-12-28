@@ -947,10 +947,29 @@ export interface ApiClubOwnerClubOwner extends Struct.CollectionTypeSchema {
     logo: Schema.Attribute.Media<'images' | 'files' | 'videos' | 'audios'>;
     longitude: Schema.Attribute.String;
     ownerName: Schema.Attribute.String;
+    payoutAccountDetails: Schema.Attribute.JSON & Schema.Attribute.Private;
+    payoutAdminNotes: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutFailureReason: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutLastSyncedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    payoutOnboardingStartedAt: Schema.Attribute.DateTime &
+      Schema.Attribute.Private;
+    payoutRequiredAction: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutRequirements: Schema.Attribute.JSON & Schema.Attribute.Private;
+    payoutSubmittedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    payoutVerificationStatus: Schema.Attribute.Enumeration<
+      ['incomplete', 'under_review', 'needs_changes', 'failed', 'payout_ready']
+    > &
+      Schema.Attribute.Private &
+      Schema.Attribute.DefaultTo<'incomplete'>;
+    payoutVerifiedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
     phoneNumber: Schema.Attribute.String;
     pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    razorpayAccountStatus: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayProductId: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayProductStatus: Schema.Attribute.String & Schema.Attribute.Private;
     razorpayRouteAccountId: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayStakeholderId: Schema.Attribute.String & Schema.Attribute.Private;
     read_by_admins: Schema.Attribute.JSON;
     sendNotifications: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<true>;

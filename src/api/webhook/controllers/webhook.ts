@@ -2,6 +2,9 @@ import crypto from "node:crypto";
 import {
   finalizeGymMembershipPayment,
 } from "../../../utils/razorpay";
+import {
+  applyRazorpayVerificationWebhook,
+} from "../../../utils/razorpay-route-onboarding";
 
 function getRawBody(ctx: any): Buffer | null {
   const requestBody = ctx.request.body as any;
@@ -70,6 +73,27 @@ export default {
       const payload = JSON.parse(rawBody.toString("utf8"));
       const event = payload.event;
 
+      if (
+        typeof event === "string" &&
+        (event.startsWith("account.") || event.startsWith("product."))
+      ) {
+        const account = payload.payload?.account?.entity;
+        const product = payload.payload?.product?.entity;
+        const result = await applyRazorpayVerificationWebhook({
+          event,
+          account,
+          product,
+        });
+
+        ctx.status = 200;
+        ctx.body = {
+          received: true,
+          event,
+          ...result,
+        };
+        return;
+      }
+
       if (event === "transfer.processed" || event === "transfer.failed") {
         const transfer = payload.payload?.transfer?.entity;
         const paymentReference = transfer?.notes?.paymentReference;
@@ -83,23 +107,29 @@ export default {
           return;
         }
 
-        if (!paymentReference) {
-          ctx.status = 200;
-          ctx.body = {
-            received: true,
-            message: "Unrelated transfer event ignored.",
-          };
-          return;
-        }
-
-        const membership = await strapi.db
-          .query("api::gym-membership.gym-membership")
-          .findOne({
-            where: { paymentReference },
-            select: ["id", "documentId"],
-          });
+        const membership = paymentReference
+          ? await strapi.db
+              .query("api::gym-membership.gym-membership")
+              .findOne({
+                where: { paymentReference },
+                select: ["id", "documentId"],
+              })
+          : await strapi.db
+              .query("api::gym-membership.gym-membership")
+              .findOne({
+                where: { providerTransferId: transfer.id },
+                select: ["id", "documentId"],
+              });
 
         if (!membership?.documentId) {
+          if (!paymentReference) {
+            ctx.status = 200;
+            ctx.body = {
+              received: true,
+              message: "Unrelated transfer event ignored.",
+            };
+            return;
+          }
           throw new Error(
             `Membership for Route transfer reference ${paymentReference} was not found.`
           );

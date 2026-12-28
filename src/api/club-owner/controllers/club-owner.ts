@@ -3049,6 +3049,27 @@ export default factories.createCoreController(
             "Only Admin or SuperAdmin can configure the Razorpay Route account.",
           );
         }
+        const protectedPayoutFields = [
+          "razorpayStakeholderId",
+          "razorpayProductId",
+          "payoutVerificationStatus",
+          "razorpayAccountStatus",
+          "razorpayProductStatus",
+          "payoutRequiredAction",
+          "payoutRequirements",
+          "payoutFailureReason",
+          "payoutAccountDetails",
+          "payoutAdminNotes",
+          "payoutOnboardingStartedAt",
+          "payoutSubmittedAt",
+          "payoutVerifiedAt",
+          "payoutLastSyncedAt",
+        ];
+        if (!isAdmin && protectedPayoutFields.some((field) => data[field] !== undefined)) {
+          return ctx.forbidden(
+            "Use the payout onboarding endpoints to manage Razorpay Route onboarding.",
+          );
+        }
         if (data.razorpayRouteAccountId !== undefined) {
           if (
             typeof data.razorpayRouteAccountId !== "string" ||
