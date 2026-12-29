@@ -117,7 +117,7 @@ export const sendEmailOfflineMemberInvite = async (
     return { emailSent: false, error: "BREVO_API_KEY is not set" };
   }
 
-  const senderEmail = process.env.BREVO_SENDER_EMAIL || "qaxyzstudio@gmail.com";
+  const senderEmail = process.env.BREVO_SENDER_EMAIL || "noreply@xyzdemowebsites.com";
   const senderName = process.env.BREVO_SENDER_NAME || "FitFob";
 
   try {

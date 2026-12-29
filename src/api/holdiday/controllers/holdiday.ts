@@ -468,7 +468,7 @@ async function notifyTrialClientsOnHoliday(options: {
         await axios.post(
           "https://api.brevo.com/v3/smtp/email",
           {
-            sender: { name: "FitFob", email: "qaxyzstudio@gmail.com" },
+            sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
             to: [{ email: recipientEmail, name: formattedClientName }],
             subject,
             htmlContent,
@@ -709,7 +709,7 @@ async function notifyTrialClientsOnHolidayShifted(options: {
         await axios.post(
           "https://api.brevo.com/v3/smtp/email",
           {
-            sender: { name: "FitFob", email: "qaxyzstudio@gmail.com" },
+            sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
             to: [{ email: recipientEmail, name: formattedClientName }],
             subject,
             htmlContent,
@@ -1086,7 +1086,7 @@ async function notifyActiveMembersOnHoliday(options: {
         await axios.post(
           "https://api.brevo.com/v3/smtp/email",
           {
-            sender: { name: "FitFob", email: "qaxyzstudio@gmail.com" },
+            sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
             to: [{ email: normEmail, name: formattedClientName }],
             subject,
             htmlContent,
@@ -1216,7 +1216,7 @@ async function notifyActiveMembersOnHolidayShifted(options: {
         await axios.post(
           "https://api.brevo.com/v3/smtp/email",
           {
-            sender: { name: "FitFob", email: "qaxyzstudio@gmail.com" },
+            sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
             to: [{ email: normEmail, name: formattedClientName }],
             subject,
             htmlContent,
