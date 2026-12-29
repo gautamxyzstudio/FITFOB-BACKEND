@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-28T07:18:01.544Z"
+    "x-generation-date": "2026-12-29T07:26:53.536Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -23002,6 +23002,49 @@
                 "type": "number",
                 "format": "float"
               },
+              "gymGstRegistered": {
+                "type": "boolean"
+              },
+              "gymGstRate": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymCgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymSgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutBeforeGst": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstRate": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobCgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobSgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobNetEarnings": {
+                "type": "number",
+                "format": "float"
+              },
               "currency": {
                 "type": "string"
               },
@@ -23156,6 +23199,49 @@
             "format": "float"
           },
           "gymPayout": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstRegistered": {
+            "type": "boolean"
+          },
+          "gymGstRate": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymCgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymSgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutBeforeGst": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstRate": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobCgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobSgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobNetEarnings": {
             "type": "number",
             "format": "float"
           },
@@ -24548,7 +24634,53 @@
                 "type": "number",
                 "format": "float"
               },
+              "gymGstRegisteredSnapshot": {
+                "type": "boolean"
+              },
+              "gymGstNumberSnapshot": {
+                "type": "string"
+              },
+              "gymGstRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymCgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymSgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutBeforeGstSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
               "gymPayoutSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobCgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobSgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobNetEarningsSnapshot": {
                 "type": "number",
                 "format": "float"
               },
@@ -24769,7 +24901,53 @@
             "type": "number",
             "format": "float"
           },
+          "gymGstRegisteredSnapshot": {
+            "type": "boolean"
+          },
+          "gymGstNumberSnapshot": {
+            "type": "string"
+          },
+          "gymGstRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymCgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymSgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutBeforeGstSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
           "gymPayoutSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobCgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobSgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobNetEarningsSnapshot": {
             "type": "number",
             "format": "float"
           },

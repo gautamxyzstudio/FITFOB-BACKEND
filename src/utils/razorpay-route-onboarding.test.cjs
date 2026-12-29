@@ -311,6 +311,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete process.env.ENABLE_MOCK_RAZORPAY_ROUTE;
+  delete process.env.MOCK_RAZORPAY_ROUTE_STATUS;
   delete global.strapi;
 });
 
@@ -474,6 +476,80 @@ test("gym owner can start, resume, and update/resubmit Route onboarding", async 
   assert.equal(afterResubmit.payoutVerificationStatus, "under_review");
   assert.equal(afterResubmit.payoutAccountDetails.settlements.ifscCode, "HDFC0005678");
   assert.equal(calls.filter((c) => c.op === "accounts.create").length, 1);
+});
+
+test("mock Route provider simulates supported verification states and sync", async () => {
+  const input = {
+    legalBusinessName: "Iron Peak Fitness",
+    businessType: "proprietorship",
+    contactName: "Aarav Mehta",
+    email: "aarav@ironpeak.in",
+    phone: "9876543210",
+    registeredAddress: {
+      street1: "12 MG Road",
+      city: "Bengaluru",
+      state: "Karnataka",
+      postalCode: "560001",
+    },
+    stakeholder: {
+      name: "Aarav Mehta",
+      email: "aarav@ironpeak.in",
+      phone: "9876543210",
+      pan: "ABCDE1234F",
+    },
+    settlements: {
+      beneficiaryName: "Aarav Mehta",
+      accountNumber: "123456789012",
+      ifscCode: "HDFC0001234",
+    },
+    tncAccepted: true,
+  };
+
+  for (const [status, expected] of [
+    ["under_review", "under_review"],
+    ["needs_changes", "needs_changes"],
+    ["failed", "failed"],
+    ["payout_ready", "payout_ready"],
+  ]) {
+    store = createFakeStore();
+    process.env.ENABLE_MOCK_RAZORPAY_ROUTE = "true";
+    process.env.MOCK_RAZORPAY_ROUTE_STATUS = status;
+
+    const updated = await onboarding.startOrResumeRouteOnboarding(
+      store.clubOwners[0],
+      input
+    );
+    assert.equal(updated.payoutVerificationStatus, expected);
+    assert.match(updated.razorpayRouteAccountId, /^acc_mock[A-Fa-f0-9]+$/);
+    assert.equal(updated.razorpayStakeholderId.startsWith("sth_mock"), true);
+    assert.equal(updated.razorpayProductId.startsWith("prd_mock"), true);
+
+    const synced = await onboarding.syncRouteOnboardingStatus(updated);
+    assert.equal(synced.payoutVerificationStatus, expected);
+  }
+});
+
+test("mock Route provider is rejected in production and invalid statuses fail explicitly", async () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  process.env.ENABLE_MOCK_RAZORPAY_ROUTE = "true";
+  process.env.NODE_ENV = "production";
+  await assert.rejects(() => onboarding.syncRouteOnboardingStatus({}), (error) => {
+    assert.match(error.message, /cannot be enabled in production/);
+    assert.equal(error.statusCode, 403);
+    return true;
+  });
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
+
+  process.env.MOCK_RAZORPAY_ROUTE_STATUS = "unknown";
+  await assert.rejects(
+    () =>
+      onboarding.syncRouteOnboardingStatus({
+        documentId: "gym-1",
+        razorpayRouteAccountId: "acc_mock1",
+      }),
+    /Invalid MOCK_RAZORPAY_ROUTE_STATUS/
+  );
 });
 
 test("membership transfer checkout is blocked until gym linked account is payout_ready", async () => {

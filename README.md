@@ -126,3 +126,20 @@ They do not indicate payment capture or create a real Razorpay order or transfer
 Use a unique idempotency key per checkout; retries for the same client, contract,
 and plan reuse the existing checkout, while reusing the key for a different
 checkout is rejected.
+
+# Mock Razorpay Route onboarding (non-production only)
+
+Set `ENABLE_MOCK_RAZORPAY_ROUTE=true` in a non-production environment to route
+the existing gym-owner onboarding endpoints through a fake Route provider
+instead of Razorpay. The fake provider creates synthetic `acc_mock`, `sth_mock`,
+and `prd_mock` IDs and does not send onboarding details to Razorpay.
+
+Set `MOCK_RAZORPAY_ROUTE_STATUS` to `under_review` (default), `needs_changes`,
+`failed`, or `payout_ready` to choose the status shown by the onboarding and
+sync endpoints. Restart the backend after changing the value. Only use this
+mode with test gym-owner data and an isolated non-production database. The
+mock provider is rejected when `NODE_ENV=production`; mock-ready status does
+not represent a real Razorpay account or enable real transfers. While this mode
+is enabled, the real membership checkout endpoint is blocked; use the separate
+mock checkout endpoint for frontend testing, with
+`ENABLE_MOCK_MEMBERSHIP_PAYMENTS=true` enabled as documented above.

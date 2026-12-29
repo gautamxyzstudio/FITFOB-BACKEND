@@ -81,6 +81,9 @@ beforeEach(() => {
   ({ createMembershipOrder } = require("./razorpay.ts"));
 });
 afterEach(() => { delete global.strapi; });
+afterEach(() => {
+  delete process.env.ENABLE_MOCK_RAZORPAY_ROUTE;
+});
 
 function checkout(client, key, plan = "plan-1") {
   return createMembershipOrder({
@@ -163,4 +166,15 @@ test("real checkout rejects a missing Route account ID with a clear error", asyn
     }),
     /No Razorpay Route linked-account ID is configured/
   );
+});
+
+test("real membership checkout is blocked while mock Route onboarding is enabled", async () => {
+  process.env.ENABLE_MOCK_RAZORPAY_ROUTE = "true";
+  const controller = require("../api/buy-membership/controllers/buy-membership.ts").default;
+  const ctx = {};
+
+  await controller.buy(ctx);
+
+  assert.equal(ctx.status, 403);
+  assert.match(ctx.body.message, /Real membership checkout is disabled/);
 });

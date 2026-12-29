@@ -376,6 +376,23 @@ export function renderDocument(invoice: any): Promise<Buffer> {
     if (invoice.recipientEmail) pdf.text(`Email: ${invoice.recipientEmail}`);
     pdf.moveDown();
     pdf.text(`Membership amount paid: ${invoice.currency} ${Number(invoice.amount).toFixed(2)}`);
+    if (invoice.documentType === "gym_invoice") {
+      pdf.text(`Gym share before GST: ${invoice.currency} ${Number(invoice.gymPayoutBeforeGst || 0).toFixed(2)}`);
+      if (Number(invoice.gymGstAmount || 0) > 0) {
+        pdf.text(`Gym GST (${Number(invoice.gymGstRate || 0)}%): ${invoice.currency} ${Number(invoice.gymGstAmount).toFixed(2)}`);
+        pdf.text(`  CGST: ${invoice.currency} ${Number(invoice.gymCgstAmount || 0).toFixed(2)}`);
+        pdf.text(`  SGST: ${invoice.currency} ${Number(invoice.gymSgstAmount || 0).toFixed(2)}`);
+      } else {
+        pdf.text("Gym GST withheld: INR 0.00 (owner GSTIN recorded)");
+      }
+      pdf.text(`Gym payout: ${invoice.currency} ${Number(invoice.gymPayout || 0).toFixed(2)}`);
+    } else {
+      pdf.text(`Fitfob commission before GST: ${invoice.currency} ${Number(invoice.fitfobCommission || 0).toFixed(2)}`);
+      pdf.text(`Fitfob GST (${Number(invoice.fitfobGstRate || 18)}%): ${invoice.currency} ${Number(invoice.fitfobGstAmount || 0).toFixed(2)}`);
+      pdf.text(`  CGST: ${invoice.currency} ${Number(invoice.fitfobCgstAmount || 0).toFixed(2)}`);
+      pdf.text(`  SGST: ${invoice.currency} ${Number(invoice.fitfobSgstAmount || 0).toFixed(2)}`);
+      pdf.text(`Fitfob net after GST: ${invoice.currency} ${Number(invoice.fitfobNetEarnings || 0).toFixed(2)}`);
+    }
     if (invoice.documentType === "fitfob_receipt") {
       pdf.moveDown();
       pdf.text("This receipt confirms payment. It is not an additional charge.");

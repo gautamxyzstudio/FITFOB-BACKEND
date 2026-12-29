@@ -1,4 +1,14 @@
 function getRazorpayClient(customClient?: any) {
+  if (process.env.ENABLE_MOCK_RAZORPAY_ROUTE === "true") {
+    if (process.env.NODE_ENV === "production") {
+      throw new RouteOnboardingError(
+        "Mock Razorpay Route onboarding cannot be enabled in production.",
+        403
+      );
+    }
+    if (customClient) return customClient;
+    return require("./razorpay-route-mock").mockRazorpayRouteClient;
+  }
   if (customClient) return customClient;
   // Lazy import avoids requiring RAZORPAY_KEY_ID at module load time in unrelated tests.
   return require("./razorpay").razorpay;

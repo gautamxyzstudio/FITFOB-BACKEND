@@ -36,6 +36,19 @@
       "type": "decimal",
       "required": true
     },
+    "gymGstRegistered": { "type": "boolean", "default": false },
+    "gymGstRate": { "type": "decimal", "default": 0 },
+    "gymGstAmount": { "type": "decimal", "default": 0 },
+    "gymCgstAmount": { "type": "decimal", "default": 0 },
+    "gymSgstAmount": { "type": "decimal", "default": 0 },
+    "gymPayoutBeforeGst": { "type": "decimal" },
+    "gymPayout": { "type": "decimal" },
+    "fitfobCommission": { "type": "decimal" },
+    "fitfobGstRate": { "type": "decimal", "default": 18 },
+    "fitfobGstAmount": { "type": "decimal", "default": 0 },
+    "fitfobCgstAmount": { "type": "decimal", "default": 0 },
+    "fitfobSgstAmount": { "type": "decimal", "default": 0 },
+    "fitfobNetEarnings": { "type": "decimal" },
     "currency": {
       "type": "string",
       "default": "INR"

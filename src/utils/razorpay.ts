@@ -6,6 +6,7 @@ import {
   FREE_PROMO_USER_LIMIT,
 } from "./membership-pricing";
 import { ensureMembershipInvoices } from "./membership-invoices";
+import { calculateMembershipTaxBreakdown } from "./membership-tax";
 
 const GYM_MEMBERSHIP_UID =
   "api::gym-membership.gym-membership";
@@ -114,6 +115,13 @@ export async function createMembershipOrder(
     commissionMode === "custom"
       ? toPaise(customCommission ?? -1)
       : calculateDefaultCommissionPaise(customerPricePaise);
+
+  const contract = await findOneDocument(
+    "api::gym-contract.gym-contract",
+    { documentId: contractDocumentId },
+    { club_owner: true }
+  );
+  if (!contract) throw new Error("Gym contract was not found.");
 
   if (
     !Number.isSafeInteger(commissionPaise) ||
@@ -319,8 +327,14 @@ export async function createMembershipOrder(
     const finalCommissionMode = selectedPromotion
       ? "promotion"
       : commissionMode;
-    const gymPayoutPaise =
-      customerPricePaise - finalCommissionPaise;
+    const gymPayoutBeforeGstPaise = customerPricePaise - finalCommissionPaise;
+    const ownerGstNumber = String(contract.club_owner?.gstNumber || "").trim();
+    const taxBreakdown = calculateMembershipTaxBreakdown({
+      gymPayoutBeforeGstPaise,
+      fitfobCommissionPaise: finalCommissionPaise,
+      gymGstRegistered: Boolean(ownerGstNumber),
+    });
+    const gymPayoutPaise = Math.round(taxBreakdown.gymPayout * 100);
 
     const normalizedRouteAccountId = routeAccountId.trim();
     if (!mock && !normalizedRouteAccountId) {
@@ -402,7 +416,19 @@ export async function createMembershipOrder(
               ? DEFAULT_COMMISSION_RATE_PERCENT
               : null,
           commissionAmountSnapshot: fromPaise(finalCommissionPaise),
+          gymGstRegisteredSnapshot: taxBreakdown.gymGstRegistered,
+          gymGstRateSnapshot: taxBreakdown.gymGstRate,
+          gymGstAmountSnapshot: taxBreakdown.gymGstAmount,
+          gymCgstAmountSnapshot: taxBreakdown.gymCgstAmount,
+          gymSgstAmountSnapshot: taxBreakdown.gymSgstAmount,
+          gymPayoutBeforeGstSnapshot: taxBreakdown.gymPayoutBeforeGst,
           gymPayoutSnapshot: fromPaise(gymPayoutPaise),
+          fitfobGstRateSnapshot: taxBreakdown.fitfobGstRate,
+          fitfobGstAmountSnapshot: taxBreakdown.fitfobGstAmount,
+          fitfobCgstAmountSnapshot: taxBreakdown.fitfobCgstAmount,
+          fitfobSgstAmountSnapshot: taxBreakdown.fitfobSgstAmount,
+          fitfobNetEarningsSnapshot: taxBreakdown.fitfobNetEarnings,
+          gymGstNumberSnapshot: ownerGstNumber || null,
           promotionApplied: Boolean(selectedPromotion),
           currency,
           membershipStatus: "pending",
@@ -564,7 +590,14 @@ export async function finalizeGymMembershipPayment(
       !Number.isFinite(customerPrice) ||
       !Number.isFinite(commissionAmount) ||
       !Number.isFinite(gymPayout) ||
-      Math.abs(customerPrice - commissionAmount - gymPayout) > 0.01
+      Math.abs(
+        customerPrice - commissionAmount -
+          Number(current.gymPayoutBeforeGstSnapshot ?? gymPayout)
+      ) > 0.01 ||
+      Math.abs(
+        Number(current.gymPayoutBeforeGstSnapshot ?? gymPayout) -
+          Number(current.gymGstAmountSnapshot || 0) - gymPayout
+      ) > 0.01
     ) {
       throw new Error("Stored membership split is invalid.");
     }
@@ -642,6 +675,17 @@ export async function finalizeGymMembershipPayment(
           customerPrice,
           commissionAmount,
           gymPayout,
+          gymGstRegistered: current.gymGstRegisteredSnapshot,
+          gymGstRate: current.gymGstRateSnapshot,
+          gymGstAmount: current.gymGstAmountSnapshot,
+          gymCgstAmount: current.gymCgstAmountSnapshot,
+          gymSgstAmount: current.gymSgstAmountSnapshot,
+          gymPayoutBeforeGst: current.gymPayoutBeforeGstSnapshot,
+          fitfobGstRate: current.fitfobGstRateSnapshot,
+          fitfobGstAmount: current.fitfobGstAmountSnapshot,
+          fitfobCgstAmount: current.fitfobCgstAmountSnapshot,
+          fitfobSgstAmount: current.fitfobSgstAmountSnapshot,
+          fitfobNetEarnings: current.fitfobNetEarningsSnapshot,
           currency: current.currency || "INR",
           promotionApplied,
           transactionStatus: "pending",
@@ -665,6 +709,17 @@ export async function finalizeGymMembershipPayment(
       await (strapi.documents(COMMISSION_UID) as any).update({
         documentId: existingCommission.documentId,
         data: {
+          gymGstRegistered: current.gymGstRegisteredSnapshot,
+          gymGstRate: current.gymGstRateSnapshot,
+          gymGstAmount: current.gymGstAmountSnapshot,
+          gymCgstAmount: current.gymCgstAmountSnapshot,
+          gymSgstAmount: current.gymSgstAmountSnapshot,
+          gymPayoutBeforeGst: current.gymPayoutBeforeGstSnapshot,
+          fitfobGstRate: current.fitfobGstRateSnapshot,
+          fitfobGstAmount: current.fitfobGstAmountSnapshot,
+          fitfobCgstAmount: current.fitfobCgstAmountSnapshot,
+          fitfobSgstAmount: current.fitfobSgstAmountSnapshot,
+          fitfobNetEarnings: current.fitfobNetEarningsSnapshot,
           paymentStatus: "paid",
           capturedAt: paidAt.toISOString(),
           providerOrderId: current.providerOrderId,

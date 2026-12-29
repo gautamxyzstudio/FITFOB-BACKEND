@@ -1084,6 +1084,11 @@ export interface ApiCommissionTransactionCommissionTransaction
       Schema.Attribute.Private;
     currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
     customerPrice: Schema.Attribute.Decimal;
+    fitfobCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarnings: Schema.Attribute.Decimal;
+    fitfobSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     gym_contract: Schema.Attribute.Relation<
       'manyToOne',
       'api::gym-contract.gym-contract'
@@ -1096,7 +1101,14 @@ export interface ApiCommissionTransactionCommissionTransaction
       'manyToOne',
       'api::gym-promotion.gym-promotion'
     >;
+    gymCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRegistered: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     gymPayout: Schema.Attribute.Decimal;
+    gymPayoutBeforeGst: Schema.Attribute.Decimal;
+    gymSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1426,6 +1438,15 @@ export interface ApiGymMembershipGymMembership
     >;
     durationMonths: Schema.Attribute.Integer;
     endDate: Schema.Attribute.Date;
+    fitfobCgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    fitfobGstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    fitfobGstRateSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarningsSnapshot: Schema.Attribute.Decimal;
+    fitfobSgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
     gym_contract: Schema.Attribute.Relation<
       'manyToOne',
       'api::gym-contract.gym-contract'
@@ -1434,7 +1455,19 @@ export interface ApiGymMembershipGymMembership
       'manyToOne',
       'api::gym-promotion.gym-promotion'
     >;
+    gymCgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstNumberSnapshot: Schema.Attribute.String;
+    gymGstRateSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstRegisteredSnapshot: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    gymPayoutBeforeGstSnapshot: Schema.Attribute.Decimal;
     gymPayoutSnapshot: Schema.Attribute.Decimal;
+    gymSgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1753,10 +1786,24 @@ export interface ApiMembershipInvoiceMembershipInvoice
       ['gym_invoice', 'fitfob_receipt']
     > &
       Schema.Attribute.Required;
+    fitfobCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobCommission: Schema.Attribute.Decimal;
+    fitfobGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarnings: Schema.Attribute.Decimal;
+    fitfobSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     gym_membership: Schema.Attribute.Relation<
       'manyToOne',
       'api::gym-membership.gym-membership'
     >;
+    gymCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRegistered: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    gymPayout: Schema.Attribute.Decimal;
+    gymPayoutBeforeGst: Schema.Attribute.Decimal;
+    gymSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     issuedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
     issuerAddress: Schema.Attribute.Text;
     issuerName: Schema.Attribute.String & Schema.Attribute.Required;

@@ -53,6 +53,15 @@ async function findClientByUserId(userId: number) {
 
 export default {
   async buy(ctx: any) {
+    if (process.env.ENABLE_MOCK_RAZORPAY_ROUTE === "true") {
+      ctx.status = 403;
+      ctx.body = {
+        success: false,
+        message:
+          "Real membership checkout is disabled while mock Razorpay Route onboarding is enabled. Use the mock checkout endpoint.",
+      };
+      return;
+    }
     return checkout(ctx, false);
   },
   async mockBuy(ctx: any) {
