@@ -39,6 +39,9 @@ export default [
             "http://admin.fitfob.com",
             "https://fitfob.com",
             "https://www.fitfob.com",
+            "https://admin-ffdev.xyzdemowebsites.com",
+            "https://admin-fftest.xyzdemowebsites.com"
+
           ],
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
       headers: ["*"],
