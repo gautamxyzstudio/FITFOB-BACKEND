@@ -38,6 +38,9 @@ function matches(record, filters = {}) {
 
 function createFakeStrapi() {
   const memberships = [];
+  const contracts = [
+    { documentId: "contract-1", club_owner: { gstNumber: "" } },
+  ];
   let reserved = 0;
   const trx = () => ({
     where: () => ({
@@ -52,9 +55,13 @@ function createFakeStrapi() {
   });
   trx.raw = () => undefined;
   const documents = (uid) => ({
-    findMany: async ({ filters } = {}) => uid.includes("gym-promotion")
-      ? [promotion]
-      : memberships.filter((record) => matches(record, filters)),
+    findMany: async ({ filters } = {}) => {
+      if (uid.includes("gym-promotion")) return [promotion];
+      if (uid.includes("gym-contract")) {
+        return contracts.filter((record) => matches(record, filters));
+      }
+      return memberships.filter((record) => matches(record, filters));
+    },
     create: async ({ data }) => {
       const record = {
         ...data,
@@ -106,10 +113,10 @@ test("first and second unique clients receive the zero-commission promotion", as
   const second = await checkout("client-2", "key-2");
   assert.equal(first.promotionApplied, true);
   assert.equal(first.commissionAmount, 0);
-  assert.equal(first.gymPayout, 120000);
+  assert.equal(first.gymPayout, 114000);
   assert.equal(second.promotionApplied, true);
   assert.equal(second.commissionAmount, 0);
-  assert.equal(second.gymPayout, 120000);
+  assert.equal(second.gymPayout, 114000);
   assert.equal(store.getReserved(), 2);
 });
 
@@ -119,7 +126,7 @@ test("third unique client pays the normal commission split", async () => {
   const third = await checkout("client-3", "key-3");
   assert.equal(third.promotionApplied, false);
   assert.equal(third.commissionAmount, 20000);
-  assert.equal(third.gymPayout, 100000);
+  assert.equal(third.gymPayout, 95000);
 });
 
 test("a client who already redeemed the promotion cannot redeem it again", async () => {
@@ -127,7 +134,7 @@ test("a client who already redeemed the promotion cannot redeem it again", async
   const repeat = await checkout("client-1", "key-2", "plan-2");
   assert.equal(repeat.promotionApplied, false);
   assert.equal(repeat.commissionAmount, 20000);
-  assert.equal(repeat.gymPayout, 100000);
+  assert.equal(repeat.gymPayout, 95000);
 });
 
 test("idempotent retry reuses the pending mock checkout", async () => {

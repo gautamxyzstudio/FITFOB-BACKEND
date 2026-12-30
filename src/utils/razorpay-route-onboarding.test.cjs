@@ -186,6 +186,10 @@ function createFakeStore() {
     },
   ];
 
+  const contracts = [
+    { documentId: "ctr-1", club_owner: clubOwners[0] },
+  ];
+
   const userLinks = {
     1: { id: 1, document_id: "gym-1" },
     2: { id: 2, document_id: "gym-2" },
@@ -229,6 +233,7 @@ function createFakeStore() {
 
   function getCollection(uid) {
     if (uid.includes("club-owner")) return clubOwners;
+    if (uid.includes("gym-contract")) return contracts;
     if (uid.includes("gym-membership")) return memberships;
     if (uid.includes("commission-transaction")) return commissions;
     return [];

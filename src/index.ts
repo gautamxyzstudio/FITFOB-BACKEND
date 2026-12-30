@@ -3,6 +3,7 @@ const OWNER_PAYOUT_ACTIONS = [
   "api::payout.payout.startOrResumeOnboarding",
   "api::payout.payout.updateAndResubmitOnboarding",
   "api::payout.payout.syncOwnerOnboarding",
+  "api::pending-club-owner.pending-club-owner.updateClubPhoto",
 ];
 
 const ADMIN_PAYOUT_ACTIONS = [
@@ -10,6 +11,8 @@ const ADMIN_PAYOUT_ACTIONS = [
   "api::payout.payout.adminOnboardingProfile",
   "api::payout.payout.adminSyncOnboarding",
   "api::payout.payout.adminReviewOnboarding",
+  "api::verify-approval.verify-approval.getReviewItems",
+  "api::verify-approval.verify-approval.submitItemReviews",
 ];
 
 function normalizeRoleName(role: any): string {

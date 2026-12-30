@@ -15,6 +15,15 @@ import {
 } from "../../../utils/resolveClubRelations";
 import { sendTwilioOtp } from "../../../services/twilio-sms";
 import { getOtpEmailTemplate } from "../../../utils/otpEmailTemplate";
+import { createNormalNotification } from "../../../utils/club-owner-push-notification";
+import {
+  buildReviewItemsView,
+  makeReviewKey,
+  parseItemReviews,
+  resetPhotoReviewOnUpdate,
+  resetReviewsOnResubmission,
+  syncReviewsOnAmenityUpdate,
+} from "../../../utils/onboarding-review";
 
 const PENDING_UID = "api::pending-club-owner.pending-club-owner";
 const GOV_DOC_UID = "api::club-owner-document.club-owner-document";
@@ -165,6 +174,8 @@ function mapDraftRow(row: any) {
     clubCategory: row.club_category,
     isPhoneVerified: Boolean(row.is_phone_verified),
     isEmailVerified: Boolean(row.is_email_verified),
+    reviewStatus: row.review_status || "pending_review",
+    itemReviews: parseItemReviews(row.item_reviews),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,
@@ -364,6 +375,8 @@ async function getEditableDraft(ctx: Context, includeLogo = false) {
       p.club_category,
       p.is_phone_verified,
       p.is_email_verified,
+      p.review_status,
+      p.item_reviews,
       p.created_at,
       p.updated_at,
       p.published_at
@@ -770,7 +783,7 @@ export default {
           );
         }
 
-        const [docsRes, photosRes, logoRes] = await Promise.all([
+        const [docsRes, photosRes, logoRes, facilitiesRes] = await Promise.all([
           strapi.db.connection.raw(
             `SELECT 
               d.id,
@@ -846,16 +859,59 @@ export default {
              LIMIT 1`,
             [draft.id],
           ),
+          strapi.db.connection.raw(
+            `SELECT cf.id, cf.document_id, cf.name
+             FROM pending_club_owners_club_facilities_lnk lnk
+             JOIN club_facilities cf ON cf.id = lnk.club_facility_id
+             WHERE lnk.pending_club_owner_id = ?
+             ORDER BY lnk.club_facility_ord ASC`,
+            [draft.id],
+          ),
         ]);
 
         const docs = mapDocumentsWithFiles(docsRes?.rows || []);
         const photos = groupPhotosWithFiles(photosRes?.rows || []);
+        const linkedFacilities = (facilitiesRes?.rows || []).map((r: any) => ({
+          id: r.id,
+          documentId: r.document_id,
+          name: r.name,
+        }));
 
         draft.user = user;
         draft.logo = logoRes?.rows?.[0]?.url || null;
         draft.club_owner_documents = docs;
-        draft.club_photos = photos;
-        draft.clubPhotos = photos;
+        draft.club_facilities = linkedFacilities;
+
+        const reviewView = buildReviewItemsView({
+          ...draft,
+          club_photos: photos,
+        });
+        const photoReviewMap = new Map(
+          reviewView.photos.map((p) => [p.itemId, p]),
+        );
+        const enrichedPhotos = photos.map((p: any) => {
+          const itemId = String(p.documentId || p.id);
+          const rev = photoReviewMap.get(itemId);
+          return {
+            ...p,
+            review: rev
+              ? {
+                  itemId: rev.itemId,
+                  status: rev.status,
+                  correctionReason: rev.correctionReason,
+                  reviewedBy: rev.reviewedBy,
+                  reviewedAt: rev.reviewedAt,
+                  reviewNote: rev.reviewNote,
+                }
+              : null,
+          };
+        });
+
+        draft.club_photos = enrichedPhotos;
+        draft.clubPhotos = enrichedPhotos;
+        draft.amenities = reviewView.amenities;
+        draft.reviewStatus = reviewView.summary.reviewStatus;
+        draft.reviewSummary = reviewView.summary;
 
         return ctx.send({
           currentStep: draft.currentStep,
@@ -1736,6 +1792,33 @@ export default {
 
     await Promise.all([pUpdate, pServices, pFacilities]);
 
+    // Sync item-level reviews for amenities (keeps unchanged verified amenities verified)
+    const linkedFacRes = await strapi.db.connection.raw(
+      `SELECT cf.id, cf.document_id, cf.name
+       FROM pending_club_owners_club_facilities_lnk lnk
+       JOIN club_facilities cf ON cf.id = lnk.club_facility_id
+       WHERE lnk.pending_club_owner_id = ?
+       ORDER BY lnk.club_facility_ord ASC`,
+      [draft.id],
+    );
+    const linkedFacilities = (linkedFacRes?.rows || []).map((r: any) => ({
+      id: r.id,
+      documentId: r.document_id,
+      name: r.name,
+    }));
+    const nextItemReviews = syncReviewsOnAmenityUpdate(
+      draft.itemReviews,
+      {
+        club_facilities: linkedFacilities,
+        facilities: body.facilities || null,
+      },
+      { resetNeedsCorrection: Boolean(body.resetNeedsCorrection) },
+    );
+    await strapi.db.connection.raw(
+      `UPDATE pending_club_owners SET item_reviews = ?::jsonb, updated_at = NOW() WHERE id = ?`,
+      [JSON.stringify(nextItemReviews), draft.id],
+    );
+
     ctx.send({ nextStep: 5 });
   },
 
@@ -2035,6 +2118,116 @@ export default {
         imageInfo: newPhoto.image_info,
         fileUrl,
         images: uploadedPhotos,
+        review: {
+          itemId: String(newPhoto.document_id || newPhoto.id),
+          status: "pending_review",
+          correctionReason: null,
+        },
+      },
+    });
+  },
+
+  /* ===================================================== */
+  /* STEP 6B-UPDATE — REPLACE OR UPDATE A SINGLE CLUB PHOTO (RESETS ONLY THIS PHOTO TO PENDING_REVIEW) */
+  async updateClubPhoto(ctx: Context) {
+    const draft: any = await getEditableDraft(ctx, false);
+    if (!draft) return;
+
+    if (!(await ensureStep1Verified(ctx, draft))) return;
+
+    const { id } = ctx.params;
+    if (!id) return ctx.badRequest("Photo id or documentId is required");
+
+    const numId = isNaN(Number(id)) ? -1 : Number(id);
+    const existingRes = await strapi.db.connection.raw(
+      `SELECT p.id, p.document_id, p.image_info
+       FROM club_photos p
+       JOIN club_photos_pending_club_owner_lnk lnk ON lnk.club_photo_id = p.id
+       WHERE lnk.pending_club_owner_id = ?
+         AND (p.document_id = ? OR p.id = ?)
+       LIMIT 1`,
+      [draft.id, String(id), numId],
+    );
+
+    const existingPhoto = existingRes?.rows?.[0];
+    if (!existingPhoto) {
+      return ctx.notFound("Club photo not found");
+    }
+
+    const body = getBody(ctx);
+    const files: any = ctx.request.files;
+    const photoFile =
+      files?.image ||
+      files?.club_photos ||
+      files?.clubPhotos ||
+      files?.images ||
+      files?.file ||
+      files?.photo;
+
+    const nextImageInfo =
+      body.imageInfo !== undefined || body.description !== undefined
+        ? String(body.imageInfo ?? body.description ?? "")
+        : existingPhoto.image_info;
+
+    let uploadedPhotos: any[] = [];
+    if (photoFile) {
+      await prepareAndOptimizeImage(photoFile, 1600, 85);
+      uploadedPhotos = await uploadToFolder(photoFile);
+      const newFileIds = uploadedPhotos.map((f: any) => f.id);
+
+      await strapi.db.connection.raw(
+        `DELETE FROM files_related_mph WHERE related_id = ? AND related_type = 'api::club-photo.club-photo' AND field = 'images'`,
+        [existingPhoto.id],
+      );
+
+      if (newFileIds.length > 0) {
+        const placeholders = newFileIds
+          .map(() => `(?, ?, 'api::club-photo.club-photo', 'images', ?)`)
+          .join(", ");
+        const params: any[] = [];
+        newFileIds.forEach((fid: number, i: number) => {
+          params.push(fid, existingPhoto.id, i + 1);
+        });
+        await strapi.db.connection.raw(
+          `INSERT INTO files_related_mph (file_id, related_id, related_type, field, "order") VALUES ${placeholders}`,
+          params,
+        );
+      }
+    }
+
+    await strapi.db.connection.raw(
+      `UPDATE club_photos SET image_info = ?, updated_at = NOW() WHERE id = ?`,
+      [nextImageInfo, existingPhoto.id],
+    );
+
+    const photoItemId = String(existingPhoto.document_id || existingPhoto.id);
+    const nextItemReviews = resetPhotoReviewOnUpdate(
+      draft.itemReviews,
+      photoItemId,
+      nextImageInfo,
+    );
+
+    await strapi.db.connection.raw(
+      `UPDATE pending_club_owners SET item_reviews = ?::jsonb, updated_at = NOW() WHERE id = ?`,
+      [JSON.stringify(nextItemReviews), draft.id],
+    );
+
+    const firstImg = uploadedPhotos[0];
+    const fileUrl = firstImg?.url
+      ? firstImg.url.startsWith("http")
+        ? firstImg.url
+        : `${strapi.config.server.url}${firstImg.url}`
+      : null;
+
+    ctx.send({
+      success: true,
+      message: "Club photo updated and reset to pending review",
+      photo: {
+        id: existingPhoto.id,
+        documentId: existingPhoto.document_id,
+        imageInfo: nextImageInfo,
+        ...(fileUrl ? { fileUrl, images: uploadedPhotos } : {}),
+        review: nextItemReviews[makeReviewKey("photo", photoItemId)],
       },
     });
   },
@@ -2162,6 +2355,19 @@ export default {
       photoId,
     ]);
 
+    const photoKey = makeReviewKey(
+      "photo",
+      String(rows[0].document_id || photoId),
+    );
+    if (draft.itemReviews && draft.itemReviews[photoKey]) {
+      const nextReviews = { ...draft.itemReviews };
+      delete nextReviews[photoKey];
+      await strapi.db.connection.raw(
+        `UPDATE pending_club_owners SET item_reviews = ?::jsonb, updated_at = NOW() WHERE id = ?`,
+        [JSON.stringify(nextReviews), draft.id],
+      );
+    }
+
     ctx.send({ success: true, message: "Club photo deleted successfully" });
   },
 
@@ -2172,17 +2378,60 @@ export default {
     if (!draft) return;
 
     const fullUser = draft._user;
+    const body = getBody(ctx);
 
     const validationError = await validateBeforeSubmission(draft, fullUser);
     if (validationError) return ctx.badRequest(validationError);
 
+    const [facilitiesRes, photosRes] = await Promise.all([
+      strapi.db.connection.raw(
+        `SELECT cf.id, cf.document_id, cf.name
+         FROM pending_club_owners_club_facilities_lnk lnk
+         JOIN club_facilities cf ON cf.id = lnk.club_facility_id
+         WHERE lnk.pending_club_owner_id = ?`,
+        [draft.id],
+      ),
+      strapi.db.connection.raw(
+        `SELECT p.id, p.document_id, p.image_info
+         FROM club_photos_pending_club_owner_lnk lnk
+         JOIN club_photos p ON p.id = lnk.club_photo_id
+         WHERE lnk.pending_club_owner_id = ?`,
+        [draft.id],
+      ),
+    ]);
+
+    const resubmission = resetReviewsOnResubmission({
+      pendingDraft: {
+        ...draft,
+        club_facilities: (facilitiesRes?.rows || []).map((r: any) => ({
+          id: r.id,
+          documentId: r.document_id,
+          name: r.name,
+        })),
+        club_photos: (photosRes?.rows || []).map((r: any) => ({
+          id: r.id,
+          documentId: r.document_id,
+          imageInfo: r.image_info,
+        })),
+      },
+      updatedItemIds: Array.isArray(body.updatedItemIds)
+        ? body.updatedItemIds
+        : undefined,
+    });
+
     await strapi.db.connection.raw(
       `UPDATE pending_club_owners 
        SET status = 'completed', 
-           current_step = 6, 
+           current_step = 6,
+           review_status = ?,
+           item_reviews = ?::jsonb,
            updated_at = NOW() 
        WHERE id = ?`,
-      [draft.id],
+      [
+        resubmission.summary.reviewStatus,
+        JSON.stringify(resubmission.itemReviews),
+        draft.id,
+      ],
     );
 
     if (fullUser?.verification_status === "approved") {
@@ -2194,7 +2443,11 @@ export default {
       });
     }
 
-    if (fullUser?.verification_status === "rejected") {
+    const wasReturnedForCorrectionOrRejected =
+      fullUser?.verification_status === "rejected" ||
+      fullUser?.verification_status === "needs_correction";
+
+    if (wasReturnedForCorrectionOrRejected) {
       await strapi.db.connection.raw(
         `UPDATE up_users 
          SET verification_status = 'pending', 
@@ -2204,12 +2457,38 @@ export default {
          WHERE id = ?`,
         [fullUser.id],
       );
+
+      // Notify admins that the club owner resubmitted items for review
+      try {
+        const adminUsersRes = await strapi.db.connection.raw(
+          `SELECT DISTINCT u.id
+           FROM up_users u
+           JOIN up_users_role_lnk lnk ON lnk.user_id = u.id
+           JOIN up_roles r ON r.id = lnk.role_id
+           WHERE LOWER(REPLACE(REPLACE(COALESCE(r.name, r.type, ''), ' ', ''), '_', '')) IN ('admin', 'superadmin')`,
+        );
+        const adminUsers = adminUsersRes?.rows || [];
+        for (const admin of adminUsers) {
+          await createNormalNotification(
+            Number(admin.id),
+            "Club Onboarding Resubmitted",
+            `${draft.clubName || "A club"} has updated and resubmitted items for review.`,
+          );
+        }
+      } catch (notifErr) {
+        strapi.log.warn(
+          "Failed to notify admins on club onboarding resubmission:",
+          notifErr,
+        );
+      }
     }
 
     ctx.send({
       success: true,
       message:
         "Club Owner onboarding details submitted. Awaiting verification approval.",
+      reviewStatus: resubmission.summary.reviewStatus,
+      summary: resubmission.summary,
     });
   },
 
@@ -2260,8 +2539,10 @@ export default {
           city: item.city,
           state: item.state,
           user: {
+            id: item.user?.id || null,
             verification_status: item.user?.verification_status || null,
           },
+          reviewStatus: item.reviewStatus || "pending_review",
           pincode: item.pincode,
         };
       });
@@ -2373,6 +2654,39 @@ export default {
           entity.weekdayScheduling,
         );
       }
+
+      const reviewView = buildReviewItemsView(entity);
+      const amenityReviewMap = new Map(
+        reviewView.amenities.map((a) => [a.itemId, a]),
+      );
+      const photoReviewMap = new Map(
+        reviewView.photos.map((p) => [p.itemId, p]),
+      );
+
+      if (Array.isArray(entity.club_facilities)) {
+        entity.club_facilities = entity.club_facilities.map((fac: any) => {
+          const itemId = String(fac.documentId || fac.id);
+          return {
+            ...fac,
+            review: amenityReviewMap.get(itemId) || null,
+          };
+        });
+      }
+
+      if (Array.isArray(entity.club_photos)) {
+        entity.club_photos = entity.club_photos.map((photo: any) => {
+          const itemId = String(photo.documentId || photo.id);
+          return {
+            ...photo,
+            review: photoReviewMap.get(itemId) || null,
+          };
+        });
+      }
+
+      entity.amenities = reviewView.amenities;
+      entity.photos = reviewView.photos;
+      entity.reviewStatus = reviewView.summary.reviewStatus;
+      entity.reviewSummary = reviewView.summary;
 
       ctx.body = entity;
     } catch (err) {

@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-29T07:26:53.536Z"
+    "x-generation-date": "2026-12-30T11:38:42.012Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -16511,6 +16511,96 @@
       }
     },
     "/pending-club-owner/club-photos/{id}": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingClubOwnerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Pending-club-owner"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "deprecated": false,
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "put/pending-club-owner/club-photos/{id}",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingClubOwnerRequest"
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "responses": {
           "200": {
@@ -27985,7 +28075,16 @@
               },
               "isEmailVerified": {
                 "type": "boolean"
-              }
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "pending_review",
+                  "needs_correction",
+                  "verified"
+                ]
+              },
+              "itemReviews": {}
             }
           }
         }
@@ -28281,6 +28380,15 @@
           "isEmailVerified": {
             "type": "boolean"
           },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "needs_correction",
+              "verified"
+            ]
+          },
+          "itemReviews": {},
           "createdAt": {
             "type": "string",
             "format": "date-time"

@@ -2286,6 +2286,7 @@ export interface ApiPendingClubOwnerPendingClubOwner
       Schema.Attribute.DefaultTo<false>;
     isPhoneVerified: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    itemReviews: Schema.Attribute.JSON;
     latitude: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -2299,6 +2300,10 @@ export interface ApiPendingClubOwnerPendingClubOwner
     phoneNumber: Schema.Attribute.String;
     pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    reviewStatus: Schema.Attribute.Enumeration<
+      ['pending_review', 'needs_correction', 'verified']
+    > &
+      Schema.Attribute.DefaultTo<'pending_review'>;
     services: Schema.Attribute.JSON;
     state: Schema.Attribute.String;
     status: Schema.Attribute.Enumeration<['draft', 'completed']> &
@@ -2943,7 +2948,7 @@ export interface PluginUsersPermissionsUser
         minLength: 3;
       }>;
     verification_status: Schema.Attribute.Enumeration<
-      ['pending', 'rejected', 'approved', 'in-review']
+      ['pending', 'rejected', 'approved', 'in-review', 'needs_correction']
     >;
   };
 }
