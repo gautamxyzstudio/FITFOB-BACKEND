@@ -2642,7 +2642,7 @@ export default factories.createCoreController(
             await axios.post(
               "https://api.brevo.com/v3/smtp/email",
               {
-                sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
+                sender: { name: "FitFob", email: process.env.BREVO_SENDER_EMAIL },
                 to: [{ email: identifier }],
                 subject: "FitFob Club Owner Email Verification OTP",
                 htmlContent: getOtpEmailTemplate(otp, {
@@ -2980,7 +2980,7 @@ export default factories.createCoreController(
             await axios.post(
               "https://api.brevo.com/v3/smtp/email",
               {
-                sender: { name: "FitFob", email: "noreply@xyzdemowebsites.com" },
+                sender: { name: "FitFob", email: process.env.BREVO_SENDER_EMAIL },
                 to: [{ email: identifier }],
                 subject: "FitFob Club Owner Email Verification OTP",
                 htmlContent: getOtpEmailTemplate(otp, {
