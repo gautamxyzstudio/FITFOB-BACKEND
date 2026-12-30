@@ -80,7 +80,7 @@ export default {
           await axios.post(
             "https://api.brevo.com/v3/smtp/email",
             {
-              sender: { name: "FitFob", email: "qaxyzstudio@gmail.com" },
+              sender: { name: "FitFob", email: process.env.BREVO_SENDER_EMAIL },
               to: [{ email }],
               subject: "Your FitFob Registration OTP",
               htmlContent: getOtpEmailTemplate(otp, {
