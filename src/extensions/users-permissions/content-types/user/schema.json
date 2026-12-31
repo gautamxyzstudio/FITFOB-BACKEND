@@ -97,7 +97,8 @@
         "pending",
         "rejected",
         "approved",
-        "in-review"
+        "in-review",
+        "needs_correction"
       ]
     },
     "rejection_reason": {

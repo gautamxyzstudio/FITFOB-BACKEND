@@ -1,5 +1,12 @@
 import Razorpay from "razorpay";
 import crypto from "node:crypto";
+import {
+  calculateDefaultCommissionPaise,
+  DEFAULT_COMMISSION_RATE_PERCENT,
+  FREE_PROMO_USER_LIMIT,
+} from "./membership-pricing";
+import { ensureMembershipInvoices } from "./membership-invoices";
+import { calculateMembershipTaxBreakdown } from "./membership-tax";
 
 const GYM_MEMBERSHIP_UID =
   "api::gym-membership.gym-membership";
@@ -21,10 +28,12 @@ type CreateMembershipOrderParams = {
   duration: string;
   durationMonths: number;
   customerPrice: number;
-  defaultCommission: number;
   commissionMode: "default" | "custom";
   customCommission?: number;
+  routeAccountId: string;
+  payoutVerificationStatus?: string;
   currency: string;
+  mock?: boolean;
 };
 
 const toPaise = (amount: number) =>
@@ -64,15 +73,22 @@ export async function createMembershipOrder(
     duration,
     durationMonths,
     customerPrice,
-    defaultCommission,
     commissionMode,
     customCommission,
+    routeAccountId,
+    payoutVerificationStatus = "incomplete",
     currency,
+    mock = false,
   } = params;
 
   if (!idempotencyKey?.trim() || idempotencyKey.length > 128) {
     throw new Error("A valid idempotency key is required.");
   }
+  // Keep mock retries isolated from /buy retries while preserving the existing
+  // idempotency key format for all real checkout records.
+  const storedIdempotencyKey = mock
+    ? `mock:${crypto.createHash("sha256").update(idempotencyKey).digest("hex")}`
+    : idempotencyKey;
 
   if (currency !== "INR") {
     throw new Error("Only INR payments are currently supported.");
@@ -80,10 +96,6 @@ export async function createMembershipOrder(
 
   if (!Number.isFinite(customerPrice) || customerPrice <= 0) {
     throw new Error("Invalid membership price.");
-  }
-
-  if (!Number.isFinite(defaultCommission) || defaultCommission < 0) {
-    throw new Error("Invalid default commission.");
   }
 
   if (!Number.isInteger(durationMonths) || durationMonths < 1) {
@@ -95,12 +107,24 @@ export async function createMembershipOrder(
   }
 
   const customerPricePaise = toPaise(customerPrice);
+  if (!Number.isSafeInteger(customerPricePaise) || customerPricePaise <= 0) {
+    throw new Error("Invalid membership price.");
+  }
+
   const commissionPaise =
     commissionMode === "custom"
       ? toPaise(customCommission ?? -1)
-      : toPaise(defaultCommission);
+      : calculateDefaultCommissionPaise(customerPricePaise);
+
+  const contract = await findOneDocument(
+    "api::gym-contract.gym-contract",
+    { documentId: contractDocumentId },
+    { club_owner: true }
+  );
+  if (!contract) throw new Error("Gym contract was not found.");
 
   if (
+    !Number.isSafeInteger(commissionPaise) ||
     commissionPaise < 0 ||
     commissionPaise > customerPricePaise
   ) {
@@ -124,19 +148,47 @@ export async function createMembershipOrder(
     const sameKeyMembership = await findOneDocument(
       GYM_MEMBERSHIP_UID,
       {
-        paymentIdempotencyKey: idempotencyKey,
+        paymentIdempotencyKey: storedIdempotencyKey,
         client_detail: { documentId: clientDocumentId },
+        gym_contract: { documentId: contractDocumentId },
+        membership_plan_price: { documentId: planPriceDocumentId },
       }
     );
 
     if (sameKeyMembership) {
       if (sameKeyMembership.providerOrderId) {
+        const commissionSnapshot = Number(
+          sameKeyMembership.commissionAmountSnapshot
+        );
+        const payoutSnapshot = Number(
+          sameKeyMembership.gymPayoutSnapshot
+        );
+        if (
+          sameKeyMembership.paymentStatus === "pending" &&
+          (!sameKeyMembership.paymentReference ||
+            !Number.isFinite(commissionSnapshot) ||
+            !Number.isFinite(payoutSnapshot))
+        ) {
+          throw new Error(
+            "This checkout predates split payouts and requires support before it can be resumed."
+          );
+        }
+
         return {
           reused: true,
+          mock,
           membershipDocumentId: sameKeyMembership.documentId,
-          razorpayOrderId: sameKeyMembership.providerOrderId,
-          keyId: process.env.RAZORPAY_KEY_ID,
+          razorpayOrderId: mock ? undefined : sameKeyMembership.providerOrderId,
+          mockOrderId: mock ? sameKeyMembership.providerOrderId : undefined,
+          ...(!mock ? { keyId: process.env.RAZORPAY_KEY_ID } : {}),
           amount: toPaise(Number(sameKeyMembership.customerPriceSnapshot)),
+          commissionAmount: Number.isFinite(commissionSnapshot)
+            ? toPaise(commissionSnapshot)
+            : null,
+          gymPayout: Number.isFinite(payoutSnapshot)
+            ? toPaise(payoutSnapshot)
+            : null,
+          promotionApplied: Boolean(sameKeyMembership.promotionApplied),
           currency: sameKeyMembership.currency,
           paymentStatus: sameKeyMembership.paymentStatus,
           membershipStatus: sameKeyMembership.membershipStatus,
@@ -145,6 +197,17 @@ export async function createMembershipOrder(
 
       throw new Error(
         "This checkout is already being processed. Please retry shortly."
+      );
+    }
+
+    const conflictingKeyMembership = await findOneDocument(
+      GYM_MEMBERSHIP_UID,
+      { paymentIdempotencyKey: storedIdempotencyKey }
+    );
+
+    if (conflictingKeyMembership) {
+      throw new Error(
+        "This idempotency key has already been used for a different checkout. Use a new key."
       );
     }
 
@@ -206,10 +269,46 @@ export async function createMembershipOrder(
         continue;
       }
 
+      const promotionLimit = Math.min(
+        Number(promotion.userLimit || 0),
+        FREE_PROMO_USER_LIMIT
+      );
+      if (promotionLimit <= 0) {
+        continue;
+      }
+
+      await trx.raw(
+        "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+        [`fitfob-promo-client:${contractDocumentId}:${clientDocumentId}`]
+      );
+
+      const existingClientRedemption = await findOneDocument(
+        GYM_MEMBERSHIP_UID,
+        {
+          client_detail: { documentId: clientDocumentId },
+          gym_contract: { documentId: contractDocumentId },
+          promotionApplied: true,
+        }
+      );
+      const legacyClientRedemption = existingClientRedemption
+        ? null
+        : await findOneDocument(COMMISSION_UID, {
+          gym_contract: { documentId: contractDocumentId },
+            gym_membership: {
+              client_detail: { documentId: clientDocumentId },
+            },
+            promotionApplied: true,
+          });
+
+      if (existingClientRedemption || legacyClientRedemption) {
+        continue;
+      }
+
       const reserved = await trx("gym_promotions")
         .where({ id: promotion.id, is_active: true })
         .whereRaw(
-          "COALESCE(used_user_count, 0) + COALESCE(reserved_user_count, 0) < COALESCE(user_limit, 0)"
+          "COALESCE(used_user_count, 0) + COALESCE(reserved_user_count, 0) < ?",
+          [promotionLimit]
         )
         .update({
           reserved_user_count: trx.raw(
@@ -228,14 +327,40 @@ export async function createMembershipOrder(
     const finalCommissionMode = selectedPromotion
       ? "promotion"
       : commissionMode;
-    const gymPayoutPaise =
-      customerPricePaise - finalCommissionPaise;
+    const gymPayoutBeforeGstPaise = customerPricePaise - finalCommissionPaise;
+    const ownerGstNumber = String(contract.club_owner?.gstNumber || "").trim();
+    const taxBreakdown = calculateMembershipTaxBreakdown({
+      gymPayoutBeforeGstPaise,
+      fitfobCommissionPaise: finalCommissionPaise,
+      gymGstRegistered: Boolean(ownerGstNumber),
+    });
+    const gymPayoutPaise = Math.round(taxBreakdown.gymPayout * 100);
 
-    // Razorpay order creation occurs while the purchase-scope lock is held.
+    const normalizedRouteAccountId = routeAccountId.trim();
+    if (!mock && !normalizedRouteAccountId) {
+      throw new Error(
+        "No Razorpay Route linked-account ID is configured for this gym."
+      );
+    }
+    if (
+      !mock &&
+      !/^acc_[A-Za-z0-9]+$/.test(normalizedRouteAccountId)
+    ) {
+      throw new Error(
+        "The configured Razorpay Route linked-account ID is invalid; expected an acc_ ID."
+      );
+    }
+    if (!mock && payoutVerificationStatus !== "payout_ready") {
+      throw new Error(
+        "This gym's payout account is not payout ready for Razorpay Route transfers."
+      );
+    }
+
     const internalReference = crypto.randomUUID();
-    const order = await razorpay.orders.create({
+    const order = mock ? { id: `mock_${internalReference}` } : await razorpay.orders.create({
       amount: customerPricePaise,
       currency,
+      partial_payment: false,
       receipt: `fitfob_${internalReference}`.slice(0, 40),
       notes: {
         internalReference,
@@ -248,38 +373,83 @@ export async function createMembershipOrder(
         commissionPaise: String(finalCommissionPaise),
         gymPayoutPaise: String(gymPayoutPaise),
       },
+      transfers: [
+        {
+          account: normalizedRouteAccountId,
+          amount: gymPayoutPaise,
+          currency,
+          notes: {
+            paymentReference: internalReference,
+            contractDocumentId,
+          },
+          linked_account_notes: ["contractDocumentId"],
+        },
+      ],
     });
 
-   const membership = await (strapi.documents(GYM_MEMBERSHIP_UID) as any)
-  .create({
-    data: {
-      client_detail: {
-        connect: [{ documentId: clientDocumentId }],
-      },
-      gym_contract: {
-        connect: [{ documentId: contractDocumentId }],
-      },
-      membership_plan_price: {
-        connect: [{ documentId: planPriceDocumentId }],
-      },
-      duration,
-      durationMonths,
-      customerPriceSnapshot: fromPaise(customerPricePaise),
-      currency,
-      membershipStatus: "pending",
-      paymentStatus: "pending",
-      paymentProvider: "razorpay",
-      providerOrderId: order.id,
-      paymentIdempotencyKey: idempotencyKey,
-    },
-  });
+    const membership = await (strapi.documents(GYM_MEMBERSHIP_UID) as any)
+      .create({
+        data: {
+          client_detail: {
+            connect: [{ documentId: clientDocumentId }],
+          },
+          gym_contract: {
+            connect: [{ documentId: contractDocumentId }],
+          },
+          membership_plan_price: {
+            connect: [{ documentId: planPriceDocumentId }],
+          },
+          ...(selectedPromotion
+            ? {
+                gym_promotion: {
+                  connect: [{ documentId: selectedPromotion.documentId }],
+                },
+              }
+            : {}),
+          duration,
+          durationMonths,
+          customerPriceSnapshot: fromPaise(customerPricePaise),
+          commissionModeSnapshot: finalCommissionMode,
+          commissionRateSnapshot: selectedPromotion
+            ? 0
+            : commissionMode === "default"
+              ? DEFAULT_COMMISSION_RATE_PERCENT
+              : null,
+          commissionAmountSnapshot: fromPaise(finalCommissionPaise),
+          gymGstRegisteredSnapshot: taxBreakdown.gymGstRegistered,
+          gymGstRateSnapshot: taxBreakdown.gymGstRate,
+          gymGstAmountSnapshot: taxBreakdown.gymGstAmount,
+          gymCgstAmountSnapshot: taxBreakdown.gymCgstAmount,
+          gymSgstAmountSnapshot: taxBreakdown.gymSgstAmount,
+          gymPayoutBeforeGstSnapshot: taxBreakdown.gymPayoutBeforeGst,
+          gymPayoutSnapshot: fromPaise(gymPayoutPaise),
+          fitfobGstRateSnapshot: taxBreakdown.fitfobGstRate,
+          fitfobGstAmountSnapshot: taxBreakdown.fitfobGstAmount,
+          fitfobCgstAmountSnapshot: taxBreakdown.fitfobCgstAmount,
+          fitfobSgstAmountSnapshot: taxBreakdown.fitfobSgstAmount,
+          fitfobNetEarningsSnapshot: taxBreakdown.fitfobNetEarnings,
+          gymGstNumberSnapshot: ownerGstNumber || null,
+          promotionApplied: Boolean(selectedPromotion),
+          currency,
+          membershipStatus: "pending",
+          paymentStatus: "pending",
+          paymentProvider: mock ? "mock" : "razorpay",
+          providerOrderId: order.id,
+          paymentReference: internalReference,
+          transferStatus: "pending",
+          paymentIdempotencyKey: storedIdempotencyKey,
+        },
+      });
 
     return {
       reused: false,
+      mock,
       membershipDocumentId: membership.documentId,
-      razorpayOrderId: order.id,
-      keyId: process.env.RAZORPAY_KEY_ID,
+      ...(mock ? { mockOrderId: order.id } : { razorpayOrderId: order.id, keyId: process.env.RAZORPAY_KEY_ID }),
       amount: customerPricePaise,
+      commissionAmount: finalCommissionPaise,
+      gymPayout: gymPayoutPaise,
+      promotionApplied: Boolean(selectedPromotion),
       currency,
       paymentStatus: "pending",
       membershipStatus: "pending",
@@ -317,7 +487,12 @@ export async function finalizeGymMembershipPayment(
     const membership = await findOneDocument(
       GYM_MEMBERSHIP_UID,
       { providerOrderId: razorpayOrderId },
-      { gym_contract: true, membership_plan_price: true, client_detail: true }
+      {
+        gym_contract: { populate: { club_owner: true } },
+        membership_plan_price: true,
+        client_detail: true,
+        gym_promotion: true,
+      }
     );
 
     if (!membership) {
@@ -333,9 +508,10 @@ export async function finalizeGymMembershipPayment(
       .findOne({
         documentId: membership.documentId,
         populate: {
-          gym_contract: true,
+          gym_contract: { populate: { club_owner: true } },
           membership_plan_price: true,
           client_detail: true,
+          gym_promotion: true,
         },
       });
 
@@ -347,11 +523,19 @@ export async function finalizeGymMembershipPayment(
       current.paymentStatus === "paid" &&
       current.membershipStatus === "active"
     ) {
+      await ensureMembershipInvoices(
+        current,
+        current.membershipId || `MEM-${current.documentId}`,
+        current.paidAt ? new Date(current.paidAt) : new Date(Number(payment.created_at) * 1000),
+        Number(current.customerPriceSnapshot)
+      );
       return {
         alreadyProcessed: true,
         membershipDocumentId: current.documentId,
         paymentStatus: "paid",
         membershipStatus: "active",
+        transferStatus: current.transferStatus || "pending",
+        gymPayout: toPaise(Number(current.gymPayoutSnapshot)),
       };
     }
 
@@ -394,52 +578,33 @@ export async function finalizeGymMembershipPayment(
       paidAt,
       Number(current.durationMonths)
     );
-
-    // Fetch Razorpay order notes to retrieve promotion / commission metadata
-    let orderNotes: any = payment.notes || {};
-    try {
-      const rzOrder = await razorpay.orders.fetch(razorpayOrderId);
-      orderNotes = { ...(rzOrder?.notes || {}), ...orderNotes };
-    } catch (_) {}
-
     const contract = current.gym_contract;
-    let selectedPromotion: any = null;
-    let promotionApplied = false;
+    const selectedPromotion = current.gym_promotion;
+    const promotionApplied = Boolean(current.promotionApplied);
+    const customerPrice = Number(current.customerPriceSnapshot);
+    const commissionAmount = Number(current.commissionAmountSnapshot);
+    const gymPayout = Number(current.gymPayoutSnapshot);
+    const commissionMode = current.commissionModeSnapshot;
 
-    if (orderNotes?.promotionId || orderNotes?.promotionDocumentId) {
-      const promoId = orderNotes.promotionId;
-      const promoDocId = orderNotes.promotionDocumentId;
-      selectedPromotion = promoId
-        ? await trx("gym_promotions").where({ id: Number(promoId) }).first()
-        : await trx("gym_promotions").where({ document_id: promoDocId }).first();
-
-      if (selectedPromotion) {
-        promotionApplied = true;
-      }
+    if (
+      !Number.isFinite(customerPrice) ||
+      !Number.isFinite(commissionAmount) ||
+      !Number.isFinite(gymPayout) ||
+      Math.abs(
+        customerPrice - commissionAmount -
+          Number(current.gymPayoutBeforeGstSnapshot ?? gymPayout)
+      ) > 0.01 ||
+      Math.abs(
+        Number(current.gymPayoutBeforeGstSnapshot ?? gymPayout) -
+          Number(current.gymGstAmountSnapshot || 0) - gymPayout
+      ) > 0.01
+    ) {
+      throw new Error("Stored membership split is invalid.");
     }
 
-    // Fallback: If not specified in notes, check if this contract has an active zero_commission promotion with reserved slots
-    if (!selectedPromotion && contract?.id) {
-      const contractPromo = await trx("gym_promotions as p")
-        .join("gym_promotions_gym_contract_lnk as lnk", "lnk.gym_promotion_id", "p.id")
-        .where("lnk.gym_contract_id", contract.id)
-        .where("p.is_active", true)
-        .where("p.promotion_type", "zero_commission")
-        .where("p.reserved_user_count", ">", 0)
-        .orderBy("p.id", "asc")
-        .first();
-
-      if (contractPromo) {
-        selectedPromotion = contractPromo;
-        promotionApplied = true;
-      }
-    }
-
-    // Confirm promotion reservation: reduce reserved_user_count and increase used_user_count
     if (promotionApplied && selectedPromotion?.id) {
       const promotionUpdated = await trx("gym_promotions")
         .where({ id: selectedPromotion.id })
-        .where("reserved_user_count", ">", 0)
         .update({
           reserved_user_count: trx.raw(
             "GREATEST(COALESCE(reserved_user_count, 0) - 1, 0)"
@@ -451,47 +616,10 @@ export async function finalizeGymMembershipPayment(
         });
 
       if (!promotionUpdated) {
-        strapi.log.warn(
-          `[finalizeGymMembershipPayment] Promotion reservation count could not be decremented for promo id ${selectedPromotion.id}`
-        );
+        throw new Error("Reserved zero-commission promotion was not found.");
       }
     }
 
-    // Calculate commission
-    const customerPrice = Number(current.customerPriceSnapshot);
-    let commissionMode: "default" | "custom" | "promotion" = "default";
-    let commissionAmount = 0;
-
-    if (promotionApplied) {
-      commissionMode = "promotion";
-      commissionAmount = 0;
-    } else if (orderNotes?.commissionMode === "custom" && orderNotes?.commissionPaise) {
-      commissionMode = "custom";
-      commissionAmount = fromPaise(Number(orderNotes.commissionPaise));
-    } else {
-      const planPriceId = current.membership_plan_price?.id;
-      let planRate: any = null;
-      if (contract?.id && planPriceId) {
-        planRate = await trx("gym_contract_plan_rates as r")
-          .join("gym_contract_plan_rates_gym_contract_lnk as clnk", "clnk.gym_contract_plan_rate_id", "r.id")
-          .join("gym_contract_plan_rates_membership_plan_price_lnk as plnk", "plnk.gym_contract_plan_rate_id", "r.id")
-          .where("clnk.gym_contract_id", contract.id)
-          .where("plnk.membership_plan_price_id", planPriceId)
-          .where("r.is_active", true)
-          .first();
-      }
-
-      if (planRate?.commission_mode === "custom" && planRate.custom_commission != null) {
-        commissionMode = "custom";
-        commissionAmount = Number(planRate.custom_commission);
-      } else {
-        commissionMode = "default";
-        commissionAmount = Number(current.membership_plan_price?.defaultCommission ?? 0);
-      }
-    }
-
-    // gym payout value will be customerprice - commisson amount
-    const gymPayout = Number(Math.max(0, customerPrice - commissionAmount).toFixed(2));
     const membershipId = current.membershipId || `MEM-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
 
     // Update gym membership to active and paid
@@ -515,7 +643,8 @@ export async function finalizeGymMembershipPayment(
     );
 
     if (!existingCommission && contract?.documentId) {
-      const promoDocId = selectedPromotion?.document_id || selectedPromotion?.documentId;
+      const promoDocId =
+        selectedPromotion?.document_id || selectedPromotion?.documentId;
 
       const durationMap: Record<string, string> = {
         monthly: "Monthly",
@@ -542,16 +671,78 @@ export async function finalizeGymMembershipPayment(
               }
             : {}),
           commissionMode,
+          commissionRate: current.commissionRateSnapshot,
           customerPrice,
           commissionAmount,
           gymPayout,
+          gymGstRegistered: current.gymGstRegisteredSnapshot,
+          gymGstRate: current.gymGstRateSnapshot,
+          gymGstAmount: current.gymGstAmountSnapshot,
+          gymCgstAmount: current.gymCgstAmountSnapshot,
+          gymSgstAmount: current.gymSgstAmountSnapshot,
+          gymPayoutBeforeGst: current.gymPayoutBeforeGstSnapshot,
+          fitfobGstRate: current.fitfobGstRateSnapshot,
+          fitfobGstAmount: current.fitfobGstAmountSnapshot,
+          fitfobCgstAmount: current.fitfobCgstAmountSnapshot,
+          fitfobSgstAmount: current.fitfobSgstAmountSnapshot,
+          fitfobNetEarnings: current.fitfobNetEarningsSnapshot,
           currency: current.currency || "INR",
           promotionApplied,
           transactionStatus: "pending",
+          paymentStatus: "paid",
+          capturedAt: paidAt.toISOString(),
+          providerOrderId: current.providerOrderId,
+          providerPaymentId: razorpayPaymentId,
+          payoutStatus:
+            current.transferStatus === "processed"
+              ? "transferred"
+              : current.transferStatus === "failed"
+                ? "failed"
+                : "pending",
+          ...(current.providerTransferId
+            ? { providerTransferId: current.providerTransferId }
+            : {}),
           notes,
         },
       });
+    } else if (existingCommission) {
+      await (strapi.documents(COMMISSION_UID) as any).update({
+        documentId: existingCommission.documentId,
+        data: {
+          gymGstRegistered: current.gymGstRegisteredSnapshot,
+          gymGstRate: current.gymGstRateSnapshot,
+          gymGstAmount: current.gymGstAmountSnapshot,
+          gymCgstAmount: current.gymCgstAmountSnapshot,
+          gymSgstAmount: current.gymSgstAmountSnapshot,
+          gymPayoutBeforeGst: current.gymPayoutBeforeGstSnapshot,
+          fitfobGstRate: current.fitfobGstRateSnapshot,
+          fitfobGstAmount: current.fitfobGstAmountSnapshot,
+          fitfobCgstAmount: current.fitfobCgstAmountSnapshot,
+          fitfobSgstAmount: current.fitfobSgstAmountSnapshot,
+          fitfobNetEarnings: current.fitfobNetEarningsSnapshot,
+          paymentStatus: "paid",
+          capturedAt: paidAt.toISOString(),
+          providerOrderId: current.providerOrderId,
+          providerPaymentId: razorpayPaymentId,
+          payoutStatus:
+            current.transferStatus === "processed"
+              ? "transferred"
+              : current.transferStatus === "failed"
+                ? "failed"
+                : existingCommission.payoutStatus || "pending",
+          ...(current.providerTransferId
+            ? { providerTransferId: current.providerTransferId }
+            : {}),
+        },
+      });
     }
+
+    await ensureMembershipInvoices(
+      current,
+      membershipId,
+      paidAt,
+      customerPrice
+    );
 
     // Log client activity for successful membership purchase
     try {
@@ -593,6 +784,8 @@ export async function finalizeGymMembershipPayment(
       paymentId: razorpayPaymentId,
       paymentStatus: "paid",
       membershipStatus: "active",
+      transferStatus: current.transferStatus || "pending",
+      gymPayout: toPaise(gymPayout),
     };
   });
 }

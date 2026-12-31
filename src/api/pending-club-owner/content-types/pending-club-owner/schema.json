@@ -117,6 +117,18 @@
     "isEmailVerified": {
       "type": "boolean",
       "default": false
+    },
+    "reviewStatus": {
+      "type": "enumeration",
+      "default": "pending_review",
+      "enum": [
+        "pending_review",
+        "needs_correction",
+        "verified"
+      ]
+    },
+    "itemReviews": {
+      "type": "json"
     }
   }
 }

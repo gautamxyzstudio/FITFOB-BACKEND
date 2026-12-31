@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "payout_settlements",
+  "info": {
+    "singularName": "payout-settlement",
+    "pluralName": "payout-settlements",
+    "displayName": "Payout settlement allocation"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "idempotencyKey": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "settlementReference": {
+      "type": "string",
+      "required": true
+    },
+    "amount": {
+      "type": "decimal",
+      "required": true
+    },
+    "currency": {
+      "type": "string",
+      "default": "INR"
+    },
+    "settledAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "notes": {
+      "type": "text"
+    },
+    "recordedByUserId": {
+      "type": "integer",
+      "required": true
+    },
+    "commission_transaction": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::commission-transaction.commission-transaction",
+      "inversedBy": "payout_settlements"
+    }
+  }
+}

@@ -109,6 +109,17 @@ export default {
       },
     },
     {
+      method: "PUT",
+      path: "/pending-club-owner/club-photos/:id",
+      handler: "pending-club-owner.updateClubPhoto",
+      config: {
+        auth: {},
+        body: {
+          multipart: true,
+        },
+      },
+    },
+    {
       method: "DELETE",
       path: "/pending-club-owner/club-photos/:id",
       handler: "pending-club-owner.deleteClubPhoto",

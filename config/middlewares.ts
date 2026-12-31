@@ -26,26 +26,60 @@ export default [
       },
     },
   },
-  {
-    name: "strapi::cors",
-    config: {
-      origin: process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(",").map((url) => url.trim())
-        : [
-            "http://localhost:1337",
-            "http://localhost:5173",
-            "http://localhost:3000",
-            "https://admin.fitfob.com",
-            "http://admin.fitfob.com",
-            "https://fitfob.com",
-            "https://www.fitfob.com",
-          ],
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
-      headers: ["*"],
-      keepHeadersOnError: true,
-      credentials: true,
-    },
+  // {
+  //   name: "strapi::cors",
+  //   config: {
+  //     origin: process.env.CORS_ORIGIN
+  //       ? process.env.CORS_ORIGIN.split(",").map((url) => url.trim())
+  //       : [
+  //           "http://localhost:1337",
+  //           "http://localhost:5173",
+  //           "http://localhost:3000",
+  //           "https://admin.fitfob.com",
+  //           "http://admin.fitfob.com",
+  //           "https://fitfob.com",
+  //           "https://www.fitfob.com",
+  //           "https://admin-ffdev.xyzdemowebsites.com",
+  //           "https://admin-fftest.xyzdemowebsites.com"
+
+  //         ],
+  //     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+  //     headers: ["*"],
+  //     keepHeadersOnError: true,
+  //     credentials: true,
+  //   },
+  // },
+
+{
+  name: "strapi::cors",
+  config: {
+    origin: process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(",").map((url) => url.trim())
+      : [
+          "http://localhost:1337",
+          "http://localhost:5173",
+          "http://localhost:3000",
+          "https://admin.fitfob.com",
+          "https://fitfob.com",
+          "https://www.fitfob.com",
+          "https://admin-ffdev.xyzdemowebsites.com",
+          "https://admin-fftest.xyzdemowebsites.com",
+        ],
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "HEAD",
+      "OPTIONS",
+    ],
+    headers: ["Content-Type", "Authorization", "Accept", "Origin", "X-Timezone"],
+    keepHeadersOnError: true,
+    credentials: true,
   },
+},
+
   "strapi::poweredBy",
   "strapi::logger",
   "strapi::query",

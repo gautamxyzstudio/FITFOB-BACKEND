@@ -947,9 +947,29 @@ export interface ApiClubOwnerClubOwner extends Struct.CollectionTypeSchema {
     logo: Schema.Attribute.Media<'images' | 'files' | 'videos' | 'audios'>;
     longitude: Schema.Attribute.String;
     ownerName: Schema.Attribute.String;
+    payoutAccountDetails: Schema.Attribute.JSON & Schema.Attribute.Private;
+    payoutAdminNotes: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutFailureReason: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutLastSyncedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    payoutOnboardingStartedAt: Schema.Attribute.DateTime &
+      Schema.Attribute.Private;
+    payoutRequiredAction: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutRequirements: Schema.Attribute.JSON & Schema.Attribute.Private;
+    payoutSubmittedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    payoutVerificationStatus: Schema.Attribute.Enumeration<
+      ['incomplete', 'under_review', 'needs_changes', 'failed', 'payout_ready']
+    > &
+      Schema.Attribute.Private &
+      Schema.Attribute.DefaultTo<'incomplete'>;
+    payoutVerifiedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
     phoneNumber: Schema.Attribute.String;
     pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    razorpayAccountStatus: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayProductId: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayProductStatus: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayRouteAccountId: Schema.Attribute.String & Schema.Attribute.Private;
+    razorpayStakeholderId: Schema.Attribute.String & Schema.Attribute.Private;
     read_by_admins: Schema.Attribute.JSON;
     sendNotifications: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<true>;
@@ -1053,15 +1073,22 @@ export interface ApiCommissionTransactionCommissionTransaction
     draftAndPublish: false;
   };
   attributes: {
+    capturedAt: Schema.Attribute.DateTime;
     commissionAmount: Schema.Attribute.Decimal;
     commissionMode: Schema.Attribute.Enumeration<
       ['default', 'custom', 'promotion']
     >;
+    commissionRate: Schema.Attribute.Decimal;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
     customerPrice: Schema.Attribute.Decimal;
+    fitfobCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarnings: Schema.Attribute.Decimal;
+    fitfobSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     gym_contract: Schema.Attribute.Relation<
       'manyToOne',
       'api::gym-contract.gym-contract'
@@ -1074,7 +1101,14 @@ export interface ApiCommissionTransactionCommissionTransaction
       'manyToOne',
       'api::gym-promotion.gym-promotion'
     >;
+    gymCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRegistered: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     gymPayout: Schema.Attribute.Decimal;
+    gymPayoutBeforeGst: Schema.Attribute.Decimal;
+    gymSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1082,12 +1116,27 @@ export interface ApiCommissionTransactionCommissionTransaction
     > &
       Schema.Attribute.Private;
     notes: Schema.Attribute.Text;
+    paymentStatus: Schema.Attribute.Enumeration<['pending', 'paid', 'failed']> &
+      Schema.Attribute.DefaultTo<'pending'>;
+    payout_settlements: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::payout-settlement.payout-settlement'
+    >;
+    payoutError: Schema.Attribute.Text & Schema.Attribute.Private;
+    payoutStatus: Schema.Attribute.Enumeration<
+      ['pending', 'transferred', 'failed', 'partially_settled', 'settled']
+    > &
+      Schema.Attribute.DefaultTo<'pending'>;
     promotionApplied: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    providerOrderId: Schema.Attribute.String;
+    providerPaymentId: Schema.Attribute.String;
+    providerTransferId: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     transactionStatus: Schema.Attribute.Enumeration<
       ['pending', 'paid', 'failed']
     >;
+    transferredAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1374,6 +1423,11 @@ export interface ApiGymMembershipGymMembership
       'oneToMany',
       'api::commission-transaction.commission-transaction'
     >;
+    commissionAmountSnapshot: Schema.Attribute.Decimal;
+    commissionModeSnapshot: Schema.Attribute.Enumeration<
+      ['default', 'custom', 'promotion']
+    >;
+    commissionRateSnapshot: Schema.Attribute.Decimal;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1384,16 +1438,46 @@ export interface ApiGymMembershipGymMembership
     >;
     durationMonths: Schema.Attribute.Integer;
     endDate: Schema.Attribute.Date;
+    fitfobCgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    fitfobGstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    fitfobGstRateSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarningsSnapshot: Schema.Attribute.Decimal;
+    fitfobSgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
     gym_contract: Schema.Attribute.Relation<
       'manyToOne',
       'api::gym-contract.gym-contract'
     >;
+    gym_promotion: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::gym-promotion.gym-promotion'
+    >;
+    gymCgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstNumberSnapshot: Schema.Attribute.String;
+    gymGstRateSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
+    gymGstRegisteredSnapshot: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    gymPayoutBeforeGstSnapshot: Schema.Attribute.Decimal;
+    gymPayoutSnapshot: Schema.Attribute.Decimal;
+    gymSgstAmountSnapshot: Schema.Attribute.Decimal &
+      Schema.Attribute.DefaultTo<0>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::gym-membership.gym-membership'
     > &
       Schema.Attribute.Private;
+    membership_invoices: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::membership-invoice.membership-invoice'
+    >;
     membership_plan_price: Schema.Attribute.Relation<
       'manyToOne',
       'api::membership-plan-price.membership-plan-price'
@@ -1405,13 +1489,23 @@ export interface ApiGymMembershipGymMembership
     paidAt: Schema.Attribute.DateTime;
     paymentIdempotencyKey: Schema.Attribute.String & Schema.Attribute.Unique;
     paymentProvider: Schema.Attribute.String;
+    paymentReference: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
     paymentStatus: Schema.Attribute.Enumeration<
       ['pending', 'paid', 'pay_at_gym', 'failed', 'refunded']
     >;
+    promotionApplied: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     providerOrderId: Schema.Attribute.String & Schema.Attribute.Unique;
     providerPaymentId: Schema.Attribute.String;
+    providerTransferId: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     startDate: Schema.Attribute.Date;
+    transferError: Schema.Attribute.Text & Schema.Attribute.Private;
+    transferStatus: Schema.Attribute.Enumeration<
+      ['pending', 'processed', 'failed']
+    >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1662,6 +1756,68 @@ export interface ApiLocalSubscriptionLocalSubscription
       ['active', 'pending', 'expired', 'cancelled', 'rejected']
     > &
       Schema.Attribute.DefaultTo<'active'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMembershipInvoiceMembershipInvoice
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'membership_invoices';
+  info: {
+    displayName: 'Membership invoice and receipt';
+    pluralName: 'membership-invoices';
+    singularName: 'membership-invoice';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
+    documentNumber: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    documentType: Schema.Attribute.Enumeration<
+      ['gym_invoice', 'fitfob_receipt']
+    > &
+      Schema.Attribute.Required;
+    fitfobCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobCommission: Schema.Attribute.Decimal;
+    fitfobGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    fitfobGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<18>;
+    fitfobNetEarnings: Schema.Attribute.Decimal;
+    fitfobSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gym_membership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::gym-membership.gym-membership'
+    >;
+    gymCgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    gymGstRegistered: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    gymPayout: Schema.Attribute.Decimal;
+    gymPayoutBeforeGst: Schema.Attribute.Decimal;
+    gymSgstAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    issuedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    issuerAddress: Schema.Attribute.Text;
+    issuerName: Schema.Attribute.String & Schema.Attribute.Required;
+    issuerTaxId: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::membership-invoice.membership-invoice'
+    > &
+      Schema.Attribute.Private;
+    membershipIdSnapshot: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    recipientEmail: Schema.Attribute.Email;
+    recipientName: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1986,6 +2142,47 @@ export interface ApiOutdoorSubscriptionOutdoorSubscription
   };
 }
 
+export interface ApiPayoutSettlementPayoutSettlement
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'payout_settlements';
+  info: {
+    displayName: 'Payout settlement allocation';
+    pluralName: 'payout-settlements';
+    singularName: 'payout-settlement';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    commission_transaction: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::commission-transaction.commission-transaction'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'INR'>;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::payout-settlement.payout-settlement'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    recordedByUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    settledAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    settlementReference: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiPendingClientDetailPendingClientDetail
   extends Struct.CollectionTypeSchema {
   collectionName: 'pending_client_details';
@@ -2089,6 +2286,7 @@ export interface ApiPendingClubOwnerPendingClubOwner
       Schema.Attribute.DefaultTo<false>;
     isPhoneVerified: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    itemReviews: Schema.Attribute.JSON;
     latitude: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -2102,6 +2300,10 @@ export interface ApiPendingClubOwnerPendingClubOwner
     phoneNumber: Schema.Attribute.String;
     pincode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    reviewStatus: Schema.Attribute.Enumeration<
+      ['pending_review', 'needs_correction', 'verified']
+    > &
+      Schema.Attribute.DefaultTo<'pending_review'>;
     services: Schema.Attribute.JSON;
     state: Schema.Attribute.String;
     status: Schema.Attribute.Enumeration<['draft', 'completed']> &
@@ -2746,7 +2948,7 @@ export interface PluginUsersPermissionsUser
         minLength: 3;
       }>;
     verification_status: Schema.Attribute.Enumeration<
-      ['pending', 'rejected', 'approved', 'in-review']
+      ['pending', 'rejected', 'approved', 'in-review', 'needs_correction']
     >;
   };
 }
@@ -2786,6 +2988,7 @@ declare module '@strapi/strapi' {
       'api::holdiday.holdiday': ApiHoldidayHoldiday;
       'api::local-membership-plan.local-membership-plan': ApiLocalMembershipPlanLocalMembershipPlan;
       'api::local-subscription.local-subscription': ApiLocalSubscriptionLocalSubscription;
+      'api::membership-invoice.membership-invoice': ApiMembershipInvoiceMembershipInvoice;
       'api::membership-payment.membership-payment': ApiMembershipPaymentMembershipPayment;
       'api::membership-plan-price.membership-plan-price': ApiMembershipPlanPriceMembershipPlanPrice;
       'api::membership-tier.membership-tier': ApiMembershipTierMembershipTier;
@@ -2793,6 +2996,7 @@ declare module '@strapi/strapi' {
       'api::otp-request.otp-request': ApiOtpRequestOtpRequest;
       'api::outdoor-membership-plan.outdoor-membership-plan': ApiOutdoorMembershipPlanOutdoorMembershipPlan;
       'api::outdoor-subscription.outdoor-subscription': ApiOutdoorSubscriptionOutdoorSubscription;
+      'api::payout-settlement.payout-settlement': ApiPayoutSettlementPayoutSettlement;
       'api::pending-client-detail.pending-client-detail': ApiPendingClientDetailPendingClientDetail;
       'api::pending-club-owner.pending-club-owner': ApiPendingClubOwnerPendingClubOwner;
       'api::pending-signup.pending-signup': ApiPendingSignupPendingSignup;

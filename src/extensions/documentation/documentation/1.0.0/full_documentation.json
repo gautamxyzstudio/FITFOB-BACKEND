@@ -14,7 +14,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
     },
-    "x-generation-date": "2026-12-08T05:49:31.301Z"
+    "x-generation-date": "2026-12-30T11:38:42.012Z"
   },
   "x-strapi-config": {
     "plugins": [
@@ -24,7 +24,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:1371/api",
+      "url": "http://localhost:1374/api",
       "description": "Development server"
     }
   ],
@@ -16511,6 +16511,96 @@
       }
     },
     "/pending-club-owner/club-photos/{id}": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingClubOwnerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Pending-club-owner"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "deprecated": false,
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "put/pending-club-owner/club-photos/{id}",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingClubOwnerRequest"
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "responses": {
           "200": {
@@ -21094,6 +21184,58 @@
               "gstNumber": {
                 "type": "string"
               },
+              "razorpayRouteAccountId": {
+                "type": "string"
+              },
+              "razorpayStakeholderId": {
+                "type": "string"
+              },
+              "razorpayProductId": {
+                "type": "string"
+              },
+              "payoutVerificationStatus": {
+                "type": "string",
+                "enum": [
+                  "incomplete",
+                  "under_review",
+                  "needs_changes",
+                  "failed",
+                  "payout_ready"
+                ]
+              },
+              "razorpayAccountStatus": {
+                "type": "string"
+              },
+              "razorpayProductStatus": {
+                "type": "string"
+              },
+              "payoutRequiredAction": {
+                "type": "string"
+              },
+              "payoutRequirements": {},
+              "payoutFailureReason": {
+                "type": "string"
+              },
+              "payoutAccountDetails": {},
+              "payoutAdminNotes": {
+                "type": "string"
+              },
+              "payoutOnboardingStartedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutSubmittedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutVerifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutLastSyncedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
               "weekdayScheduling": {},
               "facilities": {},
               "services": {},
@@ -21574,6 +21716,58 @@
           },
           "gstNumber": {
             "type": "string"
+          },
+          "razorpayRouteAccountId": {
+            "type": "string"
+          },
+          "razorpayStakeholderId": {
+            "type": "string"
+          },
+          "razorpayProductId": {
+            "type": "string"
+          },
+          "payoutVerificationStatus": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "under_review",
+              "needs_changes",
+              "failed",
+              "payout_ready"
+            ]
+          },
+          "razorpayAccountStatus": {
+            "type": "string"
+          },
+          "razorpayProductStatus": {
+            "type": "string"
+          },
+          "payoutRequiredAction": {
+            "type": "string"
+          },
+          "payoutRequirements": {},
+          "payoutFailureReason": {
+            "type": "string"
+          },
+          "payoutAccountDetails": {},
+          "payoutAdminNotes": {
+            "type": "string"
+          },
+          "payoutOnboardingStartedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutSubmittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutVerifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutLastSyncedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "weekdayScheduling": {},
           "facilities": {},
@@ -22882,6 +23076,10 @@
                   "promotion"
                 ]
               },
+              "commissionRate": {
+                "type": "number",
+                "format": "float"
+              },
               "customerPrice": {
                 "type": "number",
                 "format": "float"
@@ -22891,6 +23089,49 @@
                 "format": "float"
               },
               "gymPayout": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstRegistered": {
+                "type": "boolean"
+              },
+              "gymGstRate": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymCgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymSgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutBeforeGst": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstRate": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobCgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobSgstAmount": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobNetEarnings": {
                 "type": "number",
                 "format": "float"
               },
@@ -22907,6 +23148,58 @@
                   "paid",
                   "failed"
                 ]
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "paid",
+                  "failed"
+                ]
+              },
+              "capturedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "providerOrderId": {
+                "type": "string"
+              },
+              "providerPaymentId": {
+                "type": "string"
+              },
+              "providerTransferId": {
+                "type": "string"
+              },
+              "transferredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payoutError": {
+                "type": "string"
+              },
+              "payoutStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "transferred",
+                  "failed",
+                  "partially_settled",
+                  "settled"
+                ]
+              },
+              "payout_settlements": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "example": "string or id"
+                }
               },
               "notes": {
                 "type": "string"
@@ -22983,6 +23276,10 @@
               "promotion"
             ]
           },
+          "commissionRate": {
+            "type": "number",
+            "format": "float"
+          },
           "customerPrice": {
             "type": "number",
             "format": "float"
@@ -22992,6 +23289,49 @@
             "format": "float"
           },
           "gymPayout": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstRegistered": {
+            "type": "boolean"
+          },
+          "gymGstRate": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymCgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymSgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutBeforeGst": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstRate": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobCgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobSgstAmount": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobNetEarnings": {
             "type": "number",
             "format": "float"
           },
@@ -23008,6 +23348,65 @@
               "paid",
               "failed"
             ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed"
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "providerOrderId": {
+            "type": "string"
+          },
+          "providerPaymentId": {
+            "type": "string"
+          },
+          "providerTransferId": {
+            "type": "string"
+          },
+          "transferredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payoutError": {
+            "type": "string"
+          },
+          "payoutStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "transferred",
+              "failed",
+              "partially_settled",
+              "settled"
+            ]
+          },
+          "payout_settlements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "documentId": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "notes": {
             "type": "string"
@@ -24309,6 +24708,86 @@
                 "type": "number",
                 "format": "float"
               },
+              "commissionModeSnapshot": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "custom",
+                  "promotion"
+                ]
+              },
+              "commissionRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "commissionAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstRegisteredSnapshot": {
+                "type": "boolean"
+              },
+              "gymGstNumberSnapshot": {
+                "type": "string"
+              },
+              "gymGstRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymGstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymCgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymSgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutBeforeGstSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "gymPayoutSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstRateSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobGstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobCgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobSgstAmountSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "fitfobNetEarningsSnapshot": {
+                "type": "number",
+                "format": "float"
+              },
+              "promotionApplied": {
+                "type": "boolean"
+              },
+              "gym_promotion": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "example": "string or id"
+              },
               "currency": {
                 "type": "string"
               },
@@ -24352,10 +24831,41 @@
               "providerOrderId": {
                 "type": "string"
               },
+              "paymentReference": {
+                "type": "string"
+              },
+              "providerTransferId": {
+                "type": "string"
+              },
+              "transferStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "processed",
+                  "failed"
+                ]
+              },
+              "transferError": {
+                "type": "string"
+              },
               "paymentIdempotencyKey": {
                 "type": "string"
               },
               "commission_transactions": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "example": "string or id"
+                }
+              },
+              "membership_invoices": {
                 "type": "array",
                 "items": {
                   "oneOf": [
@@ -24465,6 +24975,78 @@
             "type": "number",
             "format": "float"
           },
+          "commissionModeSnapshot": {
+            "type": "string",
+            "enum": [
+              "default",
+              "custom",
+              "promotion"
+            ]
+          },
+          "commissionRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "commissionAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstRegisteredSnapshot": {
+            "type": "boolean"
+          },
+          "gymGstNumberSnapshot": {
+            "type": "string"
+          },
+          "gymGstRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymGstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymCgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymSgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutBeforeGstSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "gymPayoutSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstRateSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobGstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobCgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobSgstAmountSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "fitfobNetEarningsSnapshot": {
+            "type": "number",
+            "format": "float"
+          },
+          "promotionApplied": {
+            "type": "boolean"
+          },
+          "gym_promotion": {
+            "$ref": "#/components/schemas/GymPromotion"
+          },
           "currency": {
             "type": "string"
           },
@@ -24508,6 +25090,23 @@
           "providerOrderId": {
             "type": "string"
           },
+          "paymentReference": {
+            "type": "string"
+          },
+          "providerTransferId": {
+            "type": "string"
+          },
+          "transferStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processed",
+              "failed"
+            ]
+          },
+          "transferError": {
+            "type": "string"
+          },
           "paymentIdempotencyKey": {
             "type": "string"
           },
@@ -24515,6 +25114,27 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CommissionTransaction"
+            }
+          },
+          "membership_invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "documentId": {
+                  "type": "string"
+                }
+              }
             }
           },
           "client_checkins": {
@@ -27455,7 +28075,16 @@
               },
               "isEmailVerified": {
                 "type": "boolean"
-              }
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "pending_review",
+                  "needs_correction",
+                  "verified"
+                ]
+              },
+              "itemReviews": {}
             }
           }
         }
@@ -27751,6 +28380,15 @@
           "isEmailVerified": {
             "type": "boolean"
           },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "needs_correction",
+              "verified"
+            ]
+          },
+          "itemReviews": {},
           "createdAt": {
             "type": "string",
             "format": "date-time"

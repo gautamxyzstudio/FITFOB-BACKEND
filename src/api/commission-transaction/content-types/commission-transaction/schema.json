@@ -37,6 +37,9 @@
         "promotion"
       ]
     },
+    "commissionRate": {
+      "type": "decimal"
+    },
     "customerPrice": {
       "type": "decimal"
     },
@@ -46,6 +49,17 @@
     "gymPayout": {
       "type": "decimal"
     },
+    "gymGstRegistered": { "type": "boolean", "default": false },
+    "gymGstRate": { "type": "decimal", "default": 0 },
+    "gymGstAmount": { "type": "decimal", "default": 0 },
+    "gymCgstAmount": { "type": "decimal", "default": 0 },
+    "gymSgstAmount": { "type": "decimal", "default": 0 },
+    "gymPayoutBeforeGst": { "type": "decimal" },
+    "fitfobGstRate": { "type": "decimal", "default": 18 },
+    "fitfobGstAmount": { "type": "decimal", "default": 0 },
+    "fitfobCgstAmount": { "type": "decimal", "default": 0 },
+    "fitfobSgstAmount": { "type": "decimal", "default": 0 },
+    "fitfobNetEarnings": { "type": "decimal" },
     "currency": {
       "type": "string",
       "default": "INR"
@@ -61,6 +75,51 @@
         "paid",
         "failed"
       ]
+    },
+    "paymentStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "paid",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "capturedAt": {
+      "type": "datetime"
+    },
+    "providerOrderId": {
+      "type": "string"
+    },
+    "providerPaymentId": {
+      "type": "string"
+    },
+    "providerTransferId": {
+      "type": "string"
+    },
+    "transferredAt": {
+      "type": "datetime"
+    },
+    "payoutError": {
+      "type": "text",
+      "private": true
+    },
+    "payoutStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "transferred",
+        "failed",
+        "partially_settled",
+        "settled"
+      ],
+      "default": "pending"
+    },
+    "payout_settlements": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::payout-settlement.payout-settlement",
+      "mappedBy": "commission_transaction"
     },
     "notes": {
       "type": "text"

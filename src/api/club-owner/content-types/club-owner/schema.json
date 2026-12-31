@@ -42,6 +42,74 @@
     "gstNumber": {
       "type": "string"
     },
+    "razorpayRouteAccountId": {
+      "type": "string",
+      "private": true
+    },
+    "razorpayStakeholderId": {
+      "type": "string",
+      "private": true
+    },
+    "razorpayProductId": {
+      "type": "string",
+      "private": true
+    },
+    "payoutVerificationStatus": {
+      "type": "enumeration",
+      "enum": [
+        "incomplete",
+        "under_review",
+        "needs_changes",
+        "failed",
+        "payout_ready"
+      ],
+      "default": "incomplete",
+      "private": true
+    },
+    "razorpayAccountStatus": {
+      "type": "string",
+      "private": true
+    },
+    "razorpayProductStatus": {
+      "type": "string",
+      "private": true
+    },
+    "payoutRequiredAction": {
+      "type": "text",
+      "private": true
+    },
+    "payoutRequirements": {
+      "type": "json",
+      "private": true
+    },
+    "payoutFailureReason": {
+      "type": "text",
+      "private": true
+    },
+    "payoutAccountDetails": {
+      "type": "json",
+      "private": true
+    },
+    "payoutAdminNotes": {
+      "type": "text",
+      "private": true
+    },
+    "payoutOnboardingStartedAt": {
+      "type": "datetime",
+      "private": true
+    },
+    "payoutSubmittedAt": {
+      "type": "datetime",
+      "private": true
+    },
+    "payoutVerifiedAt": {
+      "type": "datetime",
+      "private": true
+    },
+    "payoutLastSyncedAt": {
+      "type": "datetime",
+      "private": true
+    },
     "weekdayScheduling": {
       "type": "json"
     },

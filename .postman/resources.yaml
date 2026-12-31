@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 4cb0deec-3509-4720-bde1-01b72bc288dc
+
+localResources:
+  specs:
+    - ../src/extensions/documentation/documentation/1.0.0/full_documentation.json

@@ -9,6 +9,22 @@ export default {
       },
     },
     {
+      method: "GET",
+      path: "/verify-approval/review-items/:id",
+      handler: "verify-approval.getReviewItems",
+      config: {
+        auth: {},
+      },
+    },
+    {
+      method: "POST",
+      path: "/verify-approval/review-items/:id",
+      handler: "verify-approval.submitItemReviews",
+      config: {
+        auth: {},
+      },
+    },
+    {
       method: "POST",
       path: "/verify-approval/verification-approved/:id",
       handler: "verify-approval.verificationApproved",

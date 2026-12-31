@@ -13,7 +13,7 @@ const REQUIRED_DURATIONS = [
   'twelve_months',
 ];
 
-const DEFAULT_PROMOTION_USER_LIMIT = 20;
+const DEFAULT_PROMOTION_USER_LIMIT = 2;
 
 const CLUB_OWNER_UID = 'api::club-owner.club-owner';
 const GYM_CONTRACT_UID = 'api::gym-contract.gym-contract';

@@ -47,6 +47,44 @@
     "customerPriceSnapshot": {
       "type": "decimal"
     },
+    "commissionModeSnapshot": {
+      "type": "enumeration",
+      "enum": [
+        "default",
+        "custom",
+        "promotion"
+      ]
+    },
+    "commissionRateSnapshot": {
+      "type": "decimal"
+    },
+    "commissionAmountSnapshot": {
+      "type": "decimal"
+    },
+    "gymGstRegisteredSnapshot": { "type": "boolean", "default": false },
+    "gymGstNumberSnapshot": { "type": "string" },
+    "gymGstRateSnapshot": { "type": "decimal", "default": 0 },
+    "gymGstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "gymCgstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "gymSgstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "gymPayoutBeforeGstSnapshot": { "type": "decimal" },
+    "gymPayoutSnapshot": {
+      "type": "decimal"
+    },
+    "fitfobGstRateSnapshot": { "type": "decimal", "default": 18 },
+    "fitfobGstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "fitfobCgstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "fitfobSgstAmountSnapshot": { "type": "decimal", "default": 0 },
+    "fitfobNetEarningsSnapshot": { "type": "decimal" },
+    "promotionApplied": {
+      "type": "boolean",
+      "default": false
+    },
+    "gym_promotion": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::gym-promotion.gym-promotion"
+    },
     "currency": {
       "type": "string",
       "default": "INR"
@@ -89,6 +127,26 @@
       "type": "string",
       "unique": true
     },
+    "paymentReference": {
+      "type": "string",
+      "unique": true,
+      "private": true
+    },
+    "providerTransferId": {
+      "type": "string"
+    },
+    "transferStatus": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "processed",
+        "failed"
+      ]
+    },
+    "transferError": {
+      "type": "text",
+      "private": true
+    },
     "paymentIdempotencyKey": {
       "type": "string",
       "required": false,
@@ -98,6 +156,12 @@
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::commission-transaction.commission-transaction",
+      "mappedBy": "gym_membership"
+    },
+    "membership_invoices": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::membership-invoice.membership-invoice",
       "mappedBy": "gym_membership"
     },
     "client_checkins": {
