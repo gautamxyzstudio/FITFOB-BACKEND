@@ -11,6 +11,10 @@ import {
   normalizeWeekdayScheduling,
   orderWeekdayScheduling,
   formatWeekdaySchedulingToString,
+  parseTimeSlotsQuery,
+  matchesGymTimeSlots,
+  DAYS_OF_WEEK,
+  DayOfWeek,
 } from "../../../utils/weekdayScheduling";
 import {
   resolveClubServiceIds,
@@ -3925,7 +3929,45 @@ export default factories.createCoreController(
           name,
           search,
           q,
+          timeSlot,
+          time_slot,
+          shift,
+          shifts,
+          timing,
+          day,
+          date,
         } = ctx.query as any;
+
+        const rawTimeSlot = timeSlot ?? time_slot ?? shift ?? shifts ?? timing;
+        const { slots: requestedTimeSlots, invalidValues: invalidTimeSlots } =
+          parseTimeSlotsQuery(rawTimeSlot);
+
+        if (invalidTimeSlots.length > 0) {
+          return ctx.badRequest(
+            "Invalid timeSlot filter. Allowed values: morning, afternoon, evening.",
+          );
+        }
+
+        let targetDay: DayOfWeek | undefined;
+        if (day !== undefined && day !== null && String(day).trim() !== "") {
+          const cleanDay = String(day).trim().toLowerCase() as DayOfWeek;
+          if (!DAYS_OF_WEEK.includes(cleanDay)) {
+            return ctx.badRequest(
+              "Invalid day filter. Expected monday through sunday.",
+            );
+          }
+          targetDay = cleanDay;
+        }
+
+        const today = getTodayDateString();
+        let targetDateStr = today;
+        if (date !== undefined && date !== null && String(date).trim() !== "") {
+          const cleanDate = String(date).trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+            return ctx.badRequest("Invalid date format. Expected YYYY-MM-DD.");
+          }
+          targetDateStr = cleanDate;
+        }
 
         const rawLat = latitude ?? lat;
         const rawLon = longitude ?? lon ?? lng;
@@ -3982,7 +4024,8 @@ export default factories.createCoreController(
             co.club_address,
             co.city,
             co.services,
-            co.facilities
+            co.facilities,
+            co.weekday_scheduling
           FROM club_owners co
           JOIN up_users_club_owner_lnk lnk ON lnk.club_owner_id = co.id
           JOIN up_users u ON u.id = lnk.user_id
@@ -4048,7 +4091,6 @@ export default factories.createCoreController(
         // ----------------------------------------------------
         // Phase 2: Concurrent direct PostgreSQL queries for lean relations
         // ----------------------------------------------------
-        const today = getTodayDateString();
         const [
           photosRes,
           servicesRes,
@@ -4263,8 +4305,22 @@ export default factories.createCoreController(
           ]);
         }
 
+        // Apply optional client-side time-slot filter (morning / afternoon / evening)
+        const matchingClubs =
+          requestedTimeSlots.length > 0
+            ? filteredClubs.filter((club: any) =>
+                matchesGymTimeSlots({
+                  weekdayScheduling: club.weekday_scheduling,
+                  requestedSlots: requestedTimeSlots,
+                  targetDateStr,
+                  targetDay,
+                  holidays: holidaysByOwnerId.get(club.id) || [],
+                }),
+              )
+            : filteredClubs;
+
         // Assemble clean, customized & lean response payload
-        const data = filteredClubs.map((club: any) => ({
+        const data = matchingClubs.map((club: any) => ({
           id: club.id,
           documentId: club.document_id,
           clubName: club.club_name,

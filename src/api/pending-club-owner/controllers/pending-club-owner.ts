@@ -7,6 +7,7 @@ import { generateClubId } from "../../../utils/generateClubId";
 import {
   normalizeWeekdayScheduling,
   orderWeekdayScheduling,
+  isValidWeekdayScheduling,
 } from "../../../utils/weekdayScheduling";
 import { validateOwnerGovernmentDocument } from "../../../services/aws-owner-document-validator";
 import {
@@ -1715,7 +1716,19 @@ export default {
       resolveClubFacilityIds(body.club_facilities || body.facilities),
     ]);
 
-    const normScheduling = normalizeWeekdayScheduling(body.weekdayScheduling);
+    let normScheduling = draft.weekdayScheduling || null;
+    if (body.weekdayScheduling !== undefined) {
+      normScheduling = normalizeWeekdayScheduling(body.weekdayScheduling);
+      if (!normScheduling || !isValidWeekdayScheduling(normScheduling)) {
+        return ctx.badRequest(
+          "Please provide valid gym timing for at least one open day.",
+        );
+      }
+    } else if (!normScheduling) {
+      return ctx.badRequest(
+        "Please provide valid gym timing for at least one open day.",
+      );
+    }
 
     // 1. Update pending draft
     const pUpdate = strapi.db.connection.raw(
